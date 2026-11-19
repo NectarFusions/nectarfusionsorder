@@ -274,6 +274,45 @@ function GiftCards({ onAddGift, giftInventory }) {
   );
 }
 
+const holidayTins = [
+  {
+    name: "Cozy Christmas Tin",
+    flavors: "Espresso, Cinnamon, Original raw Michigan honey, Cocoa, and Madagascar Vanilla.",
+  },
+  {
+    name: "Tea Lover’s Tin",
+    flavors: "Elderberry, Lemon, Original raw Michigan honey, Wild Cranberry, and Cinnamon.",
+  },
+  {
+    name: "Sweet Heat Tin",
+    flavors: "Featuring Jalapeño Lime, Original raw Michigan honey, Hot Thai Chili, and Chipotle.",
+  },
+];
+
+function HolidayGiftTins() {
+  return (
+    <section className="nf-gifts-section" aria-labelledby="holiday-tins-heading">
+      <div className="nf-gifts-section-title">
+        <h2 id="holiday-tins-heading">Holiday Honey Gift Tins</h2>
+        <p>Each $25 tin pairs a selection of Michigan honeys with one wooden honey dipper.</p>
+      </div>
+      <div className="nf-gifts-business-grid">
+        {holidayTins.map((tin) => (
+          <article key={tin.name}>
+            <h3>{tin.name}</h3>
+            <strong className="nf-gifts-price">$25.00</strong>
+            <p>{tin.flavors}</p>
+            <p>Includes one wooden honey dipper.</p>
+            <a href={giftEmail(tin.name, "the " + tin.name + " ($25 per tin)")}>
+              Ask about availability
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function BusinessOptions({ onBusinessApply }) {
   return (
     <>
@@ -322,7 +361,7 @@ export function GiftsHomepageFeature({ onHoliday, onBusiness }) {
       <div className="nf-gifts-home-copy">
         <div className="nf-gifts-eyebrow">The NectarFusions gift collection · Holiday 2026</div>
         <h2 id="nf-gift-home-heading">A little honey.<br /><em>A lot of happiness.</em></h2>
-        <p>Michigan honey, raw or cranberry infused, in giftable glass bear jars for the holidays.</p>
+        <p>Shop Michigan honey in giftable glass bears and $25 holiday tins with a wooden honey dipper.</p>
         <div className="nf-gifts-home-actions">
           <button type="button" className="nf-gifts-primary" onClick={onHoliday}>Explore Holiday Gifts →</button>
           <button type="button" className="nf-gifts-quiet" onClick={onBusiness}>Business & Private Label</button>
@@ -357,7 +396,7 @@ export default function GiftsPage({ mode = "overview", Header, styles, onShop, o
             <div className="nf-gifts-hero-copy">
               <div className="nf-gifts-eyebrow">Holiday 2026 · Premium Raw Michigan Honey</div>
               <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
-              <p>Michigan honey in giftable glass bears—choose pure raw honey or a festive cranberry-infused option.</p>
+              <p>Choose a glass honey bear or explore our $25 holiday gift tins, each with a wooden honey dipper.</p>
               <div className="nf-gifts-hero-actions">
                 <a className="nf-gifts-primary" href="/gifts/holiday">{isHoliday ? "Browse the Gift Collection ↓" : "Explore Holiday Gifts →"}</a>
                 <a className="nf-gifts-quiet" href="/gifts/business">Business & Private Label</a>
@@ -378,6 +417,7 @@ export default function GiftsPage({ mode = "overview", Header, styles, onShop, o
               <GiftCards onAddGift={onAddGift} giftInventory={giftInventory} />
               <p className="nf-gifts-photo-note">The 6 oz photos match the selected flavor and gift choice. The optional 360° view shows the jar without wrapping. A free honey dipper and one personalized tag are included when Make it a gift is selected; decorative wrapping is subject to availability.</p>
             </section>
+            <HolidayGiftTins />
             <section className="nf-gifts-choice-grid" aria-label="More ways to give honey">
               <div className="nf-gifts-choice-card nf-gifts-personal">
                 <div className="nf-gifts-eyebrow">Build your own sweetness</div>
