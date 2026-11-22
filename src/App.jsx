@@ -82,7 +82,7 @@ const giftTagIsValid = (value) => {
 };
 const giftCartVariantKey = (item) => [
   item.flavor_id, item.size_id, item.type,
-  item.bulkFlavorName ? `bulk:${item.bulkFlavorName}` :
+  item.boxed ? `boxed:${giftTagText(item.giftTag)}` : item.bulkFlavorName ? `bulk:${item.bulkFlavorName}` :
     item.giftWrap === true ? `gift:${giftTagText(item.giftTag)}` : "standard",
 ].join("|");
 const isAllowedGiftFlavor = (sizeId, name) => GIFT_VARIANTS.some(
@@ -12809,8 +12809,9 @@ export default function App() {
     giftOptions = null
   ) => {
     const giftWrap = GIFT_SIZE_IDS.has(sizeId) && giftOptions?.giftWrap === true;
+    const boxed = giftWrap && sizeId === "gift-bear-6oz" && giftOptions?.boxed === true;
     const giftTag = giftWrap ? giftTagText(giftOptions?.giftTag) : "";
-    if (giftWrap && !giftTagIsValid(giftTag)) return;
+    if (giftWrap && (!boxed || giftTag) && !giftTagIsValid(giftTag)) return;
     preserveShopScroll();
     setCartOpen(false);
     setCart((cc) => {
@@ -12820,7 +12821,7 @@ export default function App() {
         x.size_id === sizeId &&
         x.type === typeId &&
         (!GIFT_SIZE_IDS.has(sizeId) ||
-          (Boolean(x.giftWrap) === giftWrap && giftTagText(x.giftTag) === giftTag))
+          (Boolean(x.boxed) === boxed && Boolean(x.giftWrap) === giftWrap && giftTagText(x.giftTag) === giftTag))
     );
     const limit = inventoryLimit(
       f.id,
@@ -12847,7 +12848,7 @@ export default function App() {
       size_id: sizeId,
       type: typeId,
       qty: 1,
-      ...(GIFT_SIZE_IDS.has(sizeId) ? { giftWrap, giftTag } : {}),
+      ...(GIFT_SIZE_IDS.has(sizeId) ? { giftWrap, giftTag, boxed } : {}),
     }];
     });
   };
@@ -12877,7 +12878,7 @@ export default function App() {
   const addGiftToCart = (giftKey, giftOptions = null) => {
     const gift = GIFT_VARIANTS.find((variant) => variant.key === giftKey);
     if (!gift || !giftInventory[giftKey]?.available) return;
-    if (giftOptions?.giftWrap === true && !giftTagIsValid(giftOptions?.giftTag)) {
+    if (giftOptions?.giftWrap === true && (!giftOptions.boxed || giftOptions.giftTag) && !giftTagIsValid(giftOptions?.giftTag)) {
       setErr("Enter a personalized tag of one to five words before adding your gift.");
       return;
     }
@@ -12993,15 +12994,15 @@ export default function App() {
     const bundles = Math.floor(jars / B.count);
     const loose = jars - bundles * B.count;
     const sub = bundles * B.price + loose * sizeOf(B.size).price +
-      cart.filter((x) => x.size_id !== B.size).reduce((s, x) => s + x.qty * sizeOf(x.size_id).price, 0);
-    const full = cart.reduce((s, x) => s + x.qty * sizeOf(x.size_id).price, 0);
+      cart.filter((x) => x.size_id !== B.size).reduce((s, x) => s + x.qty * (x.boxed ? 28.99 : sizeOf(x.size_id).price), 0);
+    const full = cart.reduce((s, x) => s + x.qty * (x.boxed ? 28.99 : sizeOf(x.size_id).price), 0);
     return { sub, saved: full - sub, bundles, jars };
   }, [cart, cat, B.size, B.count, B.price]);
 
   const zone = cat?.zones?.find((z) => z.zips.includes(zip.trim()));
   const subZone = cat?.zones?.find((z) => z.zips.includes(subZip.trim()));
   const outOfArea = method === "delivery" && zip.trim().length === 5 && !zone;
-  const shipsFree = !!cat && price.sub >= cat.shipFreeOver;
+  const shipsFree = !!cat && (cart.some((item) => item.boxed) || price.sub >= cat.shipFreeOver);
   const toShip = cat ? Math.max(0, cat.shipFreeOver - price.sub) : 0;
   const shippingZipValid = /^(48|49)\d{3}$/.test(zip.trim());
   const shipFee = cat && !shipsFree ? cat.shipFlatFee : 0;
@@ -13260,8 +13261,9 @@ export default function App() {
     .filter((item) => GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap === true)
     .map((item) =>
       `GIFT PACKAGING: ${item.qty} x ${sizeOf(item.size_id).label} / ${item.flavor}; ` +
+      (item.boxed ? `include 1 gift box and 1 wooden honey dipper per bear. ${item.giftTag ? "Tag: " + giftTagText(item.giftTag) : ""}` :
       `include 1 honey dipper and 1 personalized tag PER BEAR; ` +
-      `tag text: "${giftTagText(item.giftTag)}"`
+      `tag text: "${giftTagText(item.giftTag)}"`)
     ).join("\n");
   const jarReturnNotes = estimatedJarCredit > 0
     ? `JAR RETURN PROMISE: ${returned6} x original NectarFusions 6 lb half-gallon jar(s) due at handoff. ` +
@@ -13310,11 +13312,11 @@ export default function App() {
     try {
       // The DB accepts one SKU quantity per line, while packaging is saved in order notes.
       const combinedItems = Array.from(cart.reduce((map, item) => {
-        const key = `${item.flavor_id}|${item.size_id}|${item.type}`;
+        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}`;
         const existing = map.get(key);
         if (existing) existing.qty += item.qty;
         else map.set(key, {
-          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty,
+          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}),
         });
         return map;
       }, new Map()).values());
@@ -13958,6 +13960,7 @@ export default function App() {
         hex: flavor.hex,
         size_id: size.id,
         type: typeId,
+        ...(size.id === "gift-bear-6oz" && item.size_label?.endsWith(" with Gift Box") ? { boxed: true, giftWrap: true, giftTag: "" } : {}),
         qty,
       });
     }
@@ -16584,7 +16587,7 @@ export default function App() {
                         <strong>{item.flavor}</strong>
                           <span>{sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}</span>
                           {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
-                            <span className="nf-gift-cart-personalization">Gift package · 1 dipper + 1 tag per bear · Tag: “{item.giftTag}”</span>
+                            <span className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · 1 dipper + 1 tag per bear"} {item.giftTag && `· Tag: “${item.giftTag}”`}</span>
                           )}
                           {!GIFT_SIZE_IDS.has(item.size_id) && !BULK_SIZE_IDS.has(item.size_id) && (
                         <div className="nf-review-type-buttons">
@@ -16856,7 +16859,7 @@ export default function App() {
                       {sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}
                     </small>
                     {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
-                      <small className="nf-gift-cart-personalization">Gift package · Dipper + tag: “{item.giftTag}” (each)</small>
+                      <small className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · Dipper + tag"} {item.giftTag && `· “${item.giftTag}”`}</small>
                     )}
                   </span>
                   <button

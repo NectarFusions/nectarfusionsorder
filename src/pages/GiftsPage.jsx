@@ -109,13 +109,14 @@ function GiftCards({ onAddGift, giftInventory }) {
             : item.price;
           const selectedFlavor = sixOunceFlavors.find((flavor) => flavor.key === sixOunceFlavor);
           const gift = giftSettings[item.key];
+          const boxed = needsFlavorChoice && gift.enabled;
           const tag = tidyGiftWords(gift.tag);
           const tagWords = giftWordCount(gift.tag);
-          const giftDetailsReady = !gift.enabled || (tagWords >= 1 && tagWords <= 5 && tag.length <= 80);
+          const giftDetailsReady = !gift.enabled || (boxed && !tag) || (tagWords >= 1 && tagWords <= 5 && tag.length <= 80);
           const gallery = needsFlavorChoice ? sixOunceGallery[chosenKey] : null;
-          const mainPhoto = gallery ? (gift.enabled ? gallery.gift : gallery.plain) : item.image;
+          const mainPhoto = boxed ? "/images/gifts/6oz-holiday-box.webp" : gallery ? (gift.enabled ? gallery.gift : gallery.plain) : item.image;
           const shownImage = gallery && sixOunceView === "360" ? gallery.spin : mainPhoto;
-          const shownAlt = gallery
+          const shownAlt = boxed && sixOunceView === "photo" ? "Glass honey bear with a wooden honey dipper and red and white holiday gift box" : gallery
             ? (sixOunceView === "360"
               ? `360-degree rotating view of the 6 oz ${gallery.label} bear jar without gift packaging`
               : `6 oz ${gallery.label} bear ${gift.enabled ? "wrapped as a gift with a honey dipper and tag" : "without gift wrapping"}`)
@@ -147,7 +148,7 @@ function GiftCards({ onAddGift, giftInventory }) {
               <div className="nf-gifts-featured-copy">
                 <div className="nf-gifts-eyebrow">{item.eyebrow}</div>
                 <h3>{item.title}</h3>
-                <strong className="nf-gifts-price">{price}</strong>
+                <strong className="nf-gifts-price">{boxed ? "$28.99" : price}</strong>
                 <p>{item.copy}</p>
 
                 {needsFlavorChoice && (
@@ -206,13 +207,13 @@ function GiftCards({ onAddGift, giftInventory }) {
                       }}
                     />
                     <span>
-                      <strong>Make it a gift</strong>
-                      <small>Includes 1 honey dipper + 1 personalized tag per bear</small>
+                      <strong>{needsFlavorChoice ? "Make it a gift for free shipping!" : "Make it a gift"}</strong>
+                      <small>{needsFlavorChoice ? "$28.99 with a gift box, wooden honey dipper and free Michigan shipping." : "Includes 1 honey dipper + 1 personalized tag per bear"}</small>
                     </span>
                   </label>
                   {gift.enabled && (
                     <div className="nf-gifts-custom-tag">
-                      <label htmlFor={`nf-gifts-tag-${item.key}`}>Personalized tag <span>(5 words maximum)</span></label>
+                      <label htmlFor={`nf-gifts-tag-${item.key}`}>Personalized tag {boxed && "(optional)"} <span>(5 words maximum)</span></label>
                       <input
                         id={`nf-gifts-tag-${item.key}`}
                         type="text"
@@ -237,7 +238,7 @@ function GiftCards({ onAddGift, giftInventory }) {
                   type="button"
                   className="nf-gifts-primary"
                   disabled={!chosenKey || !available || !giftDetailsReady}
-                  onClick={() => onAddGift?.(chosenKey, gift.enabled ? { giftWrap: true, giftTag: tag } : { giftWrap: false })}
+                  onClick={() => onAddGift?.(chosenKey, gift.enabled ? { giftWrap: true, giftTag: tag, boxed } : { giftWrap: false })}
                   aria-label={needsFlavorChoice
                     ? `Add 6 oz ${selectedFlavor?.label || "honey"} bear to cart`
                     : `Add ${item.title} to cart`}
@@ -253,7 +254,7 @@ function GiftCards({ onAddGift, giftInventory }) {
                 )}
                 {needsFlavorChoice && (
                   <small className="nf-gifts-stock-note">
-                    Photos match your chosen flavor. The rotating view shows the unwrapped jar.
+                    The gift photo shows the box and dipper. The rotating view shows your selected honey without packaging.
                   </small>
                 )}
               </div>
@@ -267,7 +268,7 @@ function GiftCards({ onAddGift, giftInventory }) {
           <div className="nf-gifts-eyebrow">Nature's happiness, gifted</div>
           <h3>Made to Give. Made in Michigan.</h3>
           <p>Good honey is a gift all on its own. Our glass honey bears bring the warmth of Michigan honey to your holiday celebrations.</p>
-          <p className="nf-gifts-fineprint">Select “Make it a gift” on either honey bear to include a honey dipper and one personalized tag per bear. Decorative wrapping shown in photos is subject to availability and is not included unless specified.</p>
+          <p className="nf-gifts-fineprint">Choose the $28.99 gift box on a 6 oz bear for a wooden dipper and free Michigan shipping. A personalized tag is optional. The 13 oz gift presentation includes a dipper and personalized tag.</p>
         </div>
       </div>
     </>
@@ -415,7 +416,7 @@ export default function GiftsPage({ mode = "overview", Header, styles, onShop, o
                 <p>Two glass bear sizes, three honey options. Choose a flavor for the 6 oz bear or select the 13 oz raw honey bear, then add to cart and check out securely.</p>
               </div>
               <GiftCards onAddGift={onAddGift} giftInventory={giftInventory} />
-              <p className="nf-gifts-photo-note">The 6 oz photos match the selected flavor and gift choice. The optional 360° view shows the jar without wrapping. A free honey dipper and one personalized tag are included when Make it a gift is selected; decorative wrapping is subject to availability.</p>
+              <p className="nf-gifts-photo-note">Both 6 oz flavors are available with the holiday gift box. The gift photo shows the packaging, and the 360° view shows the selected flavor without wrapping.</p>
             </section>
             <HolidayGiftTins />
             <section className="nf-gifts-choice-grid" aria-label="More ways to give honey">
