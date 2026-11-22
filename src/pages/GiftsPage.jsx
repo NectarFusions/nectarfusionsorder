@@ -78,7 +78,7 @@ function GiftTabs({ mode }) {
 const tidyGiftWords = (value) => String(value || "").replace(/\s+/g, " ").trim();
 const giftWordCount = (value) => tidyGiftWords(value).split(" ").filter(Boolean).length;
 
-function GiftCards({ onAddGift, giftInventory }) {
+function GiftCards({ size, onAddGift, giftInventory }) {
   const [sixOunceFlavor, setSixOunceFlavor] = useState("bear6");
   const [sixOunceView, setSixOunceView] = useState("photo");
   const [flavorChoicesOpen, setFlavorChoicesOpen] = useState(false);
@@ -96,7 +96,7 @@ function GiftCards({ onAddGift, giftInventory }) {
   return (
     <>
       <div className="nf-gifts-featured-grid">
-        {giftProducts.map((item) => {
+        {giftProducts.filter((item) => item.key === size).map((item) => {
           const needsFlavorChoice = item.key === "bear6";
           const chosenKey = needsFlavorChoice ? sixOunceFlavor : item.key;
           const state = chosenKey ? giftInventory?.[chosenKey] : null;
@@ -115,8 +115,10 @@ function GiftCards({ onAddGift, giftInventory }) {
           const giftDetailsReady = !gift.enabled || (boxed && !tag) || (tagWords >= 1 && tagWords <= 5 && tag.length <= 80);
           const gallery = needsFlavorChoice ? sixOunceGallery[chosenKey] : null;
           const mainPhoto = boxed ? "/images/gifts/6oz-holiday-box.webp" : gallery ? (gift.enabled ? gallery.gift : gallery.plain) : item.image;
-          const shownImage = gallery && sixOunceView === "360" ? gallery.spin : mainPhoto;
-          const shownAlt = boxed && sixOunceView === "photo" ? "Glass honey bear with a wooden honey dipper and red and white holiday gift box" : gallery
+          const insideBox = boxed && sixOunceView === "inside";
+          const insidePhoto = "/images/gifts/6oz-inside-box.webp";
+          const shownImage = insideBox ? insidePhoto : gallery && sixOunceView === "360" ? gallery.spin : mainPhoto;
+          const shownAlt = insideBox ? "A glass honey bear and wooden dipper nestled inside the open holiday gift box" : boxed && sixOunceView === "photo" ? "Glass honey bear with a wooden honey dipper and red and white holiday gift box" : gallery
             ? (sixOunceView === "360"
               ? `360-degree rotating view of the 6 oz ${gallery.label} bear jar without gift packaging`
               : `6 oz ${gallery.label} bear ${gift.enabled ? "wrapped as a gift with a honey dipper and tag" : "without gift wrapping"}`)
@@ -136,6 +138,13 @@ function GiftCards({ onAddGift, giftInventory }) {
                       <img src={mainPhoto} loading="lazy" alt="" />
                       <span>{gift.enabled ? "Gift photo" : "Product photo"}</span>
                     </button>
+                    {boxed && (
+                      <button type="button" className={insideBox ? "selected" : ""}
+                        aria-pressed={insideBox} onClick={() => setSixOunceView("inside")}>
+                        <img src={insidePhoto} loading="lazy" alt="" />
+                        <span>Inside the box</span>
+                      </button>
+                    )}
                     <button type="button" className={sixOunceView === "360" ? "selected" : ""}
                       aria-pressed={sixOunceView === "360"} onClick={() => setSixOunceView("360")}
                       aria-label={`Play 360-degree rotating view of the ${gallery.label} bear`}>
@@ -146,10 +155,8 @@ function GiftCards({ onAddGift, giftInventory }) {
                 )}
               </div>
               <div className="nf-gifts-featured-copy">
-                <div className="nf-gifts-eyebrow">{item.eyebrow}</div>
                 <h3>{item.title}</h3>
                 <strong className="nf-gifts-price">{boxed ? "$28.99" : price}</strong>
-                <p>{item.copy}</p>
 
                 {needsFlavorChoice && (
                   <div className="nf-gifts-flavor-picker">
@@ -245,31 +252,11 @@ function GiftCards({ onAddGift, giftInventory }) {
                 >
                   {!chosenKey ? "Choose Flavor First" : !giftDetailsReady ? "Add Tag Text First" : available ? "Add to Cart →" : "Currently Unavailable"}
                 </button>
-                {!chosenKey ? (
-                  <small className="nf-gifts-stock-note">Select Raw or Cranberry Infused above.</small>
-                ) : available ? (
-                  <small className="nf-gifts-stock-note">{state.remaining} available · Complete checkout with Square</small>
-                ) : (
-                  <small className="nf-gifts-stock-note">Temporarily unavailable or sold out.</small>
-                )}
-                {needsFlavorChoice && (
-                  <small className="nf-gifts-stock-note">
-                    The gift photo shows the box and dipper. The rotating view shows your selected honey without packaging.
-                  </small>
-                )}
+                {available && <small className="nf-gifts-stock-note">{state.remaining} available</small>}
               </div>
             </article>
           );
         })}
-      </div>
-      <div className="nf-gifts-wrapped-inset">
-        <img loading="lazy" src="/images/gifts/honey-bear-gift-wrapped.jpg" alt="13 oz NectarFusions honey bear displayed in clear holiday wrapping with a ribbon and honey dipper" />
-        <div>
-          <div className="nf-gifts-eyebrow">Nature's happiness, gifted</div>
-          <h3>Made to Give. Made in Michigan.</h3>
-          <p>Good honey is a gift all on its own. Our glass honey bears bring the warmth of Michigan honey to your holiday celebrations.</p>
-          <p className="nf-gifts-fineprint">Choose the $28.99 gift box on a 6 oz bear for a wooden dipper and free Michigan shipping. A personalized tag is optional. The 13 oz gift presentation includes a dipper and personalized tag.</p>
-        </div>
       </div>
     </>
   );
@@ -290,26 +277,81 @@ const holidayTins = [
   },
 ];
 
-function HolidayGiftTins() {
+function GiftChoices({ label, options, value, onChange }) {
   return (
-    <section className="nf-gifts-section" aria-labelledby="holiday-tins-heading">
-      <div className="nf-gifts-section-title">
-        <h2 id="holiday-tins-heading">Holiday Honey Gift Tins</h2>
-        <p>Each $25 tin pairs a selection of Michigan honeys with one wooden honey dipper.</p>
-      </div>
-      <div className="nf-gifts-business-grid">
-        {holidayTins.map((tin) => (
-          <article key={tin.name}>
-            <h3>{tin.name}</h3>
-            <strong className="nf-gifts-price">$25.00</strong>
-            <p>{tin.flavors}</p>
-            <p>Includes one wooden honey dipper.</p>
-            <a href={giftEmail(tin.name, "the " + tin.name + " ($25 per tin)")}>
-              Ask about availability
-            </a>
-          </article>
+    <fieldset className="nf-gift-choices">
+      <legend>{label}</legend>
+      <div>
+        {options.map(([key, name]) => (
+          <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>
+            {name}
+          </button>
         ))}
       </div>
+    </fieldset>
+  );
+}
+
+function BearPairGallery() {
+  const photos = [
+    { label: "Inside the box", file: "holiday-gift-banner.webp", alt: "Raw and cranberry honey bears packed beside a wooden dipper inside the holiday gift box" },
+    { label: "Bear close-up", file: "raw-cranberry-bears.webp", alt: "Two glass honey bears and a wooden dipper displayed on the striped gift box with a red bow" },
+  ];
+  const [selected, setSelected] = useState(0);
+  return <div className="nf-gifts-featured-media">
+    <div className="nf-gifts-featured-image"><img src={"/images/gifts/" + photos[selected].file} alt={photos[selected].alt} /></div>
+    <div className="nf-gifts-image-views" role="group" aria-label="Bundle photos">
+      {photos.map((photo, index) => <button type="button" key={photo.file} aria-pressed={selected === index}
+        className={selected === index ? "selected" : ""} onClick={() => setSelected(index)}>
+        <img src={"/images/gifts/" + photo.file} alt="" /><span>{photo.label}</span>
+      </button>)}
+    </div>
+  </div>;
+}
+
+function GiftPicker({ onAddGift, giftInventory }) {
+  const [category, setCategory] = useState("");
+  const [selection, setSelection] = useState("");
+  const [bearOption, setBearOption] = useState("single");
+  const pairAvailable = giftInventory?.bear6?.available && giftInventory?.bear6cranberry?.available;
+  const tin = holidayTins.find((item) => item.name === selection);
+  return (
+    <section className="nf-gift-picker">
+      <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
+      <GiftChoices label="Choose a gift" options={[[ "bears", "Holiday Bears" ], [ "tins", "Gift Tins" ]]}
+        value={category} onChange={(next) => {
+          if (next !== category) { setCategory(next); setSelection(""); setBearOption("single"); }
+        }} />
+      {category === "bears" && <>
+        <GiftChoices label="Choose a size" options={[[ "bear6", "6 oz" ], [ "bear13", "13 oz" ]]}
+          value={selection} onChange={(next) => { setSelection(next); setBearOption("single"); }} />
+        {selection === "bear6" && <GiftChoices label="Choose an option"
+          options={[[ "single", "Single bear" ], [ "pair", "Raw + Cranberry Bundle" ]]}
+          value={bearOption} onChange={setBearOption} />}
+        {selection === "bear6" && bearOption === "pair" ? (
+          <article className="nf-gifts-featured-card">
+            <BearPairGallery />
+            <div className="nf-gifts-featured-copy">
+              <h3>Raw + Cranberry Bear Bundle</h3>
+              <strong className="nf-gifts-price">$38.99</strong>
+              <p>One 6 oz raw Michigan honey bear and one 6 oz cranberry infused honey bear. Free Michigan shipping.</p>
+              <button type="button" className="nf-gifts-primary" disabled={!pairAvailable}
+                onClick={() => onAddGift?.("bearPair")}>{pairAvailable ? "Add bundle to cart" : "Currently unavailable"}</button>
+            </div>
+          </article>
+        ) : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
+      </>}
+      {category === "tins" && <>
+        <GiftChoices label="Choose a tin" options={holidayTins.map(({ name }) => [name, name])}
+          value={selection} onChange={setSelection} />
+        {tin && <article className="nf-gift-tin-detail">
+          <h2>{tin.name}</h2>
+          <strong className="nf-gifts-price">$25.00</strong>
+          <p>{tin.flavors}</p>
+          <p>Includes one wooden honey dipper.</p>
+          <a className="nf-gifts-primary" href={giftEmail(tin.name, "the " + tin.name + " ($25 per tin)")}>Ask about availability</a>
+        </article>}
+      </>}
     </section>
   );
 }
@@ -368,20 +410,19 @@ export function GiftsHomepageFeature({ onHoliday, onBusiness }) {
           <button type="button" className="nf-gifts-quiet" onClick={onBusiness}>Business & Private Label</button>
         </div>
       </div>
-      <img src="/images/gifts/honey-bears-together.jpg" alt="Two NectarFusions raw Michigan honey bear jars in 13 oz and 6 oz sizes" />
+      <img src="/images/gifts/holiday-gift-banner.webp" alt="Two glass honey bears and a wooden dipper nestled in a red and white holiday gift box" />
     </section>
   );
 }
 
-export default function GiftsPage({ mode = "overview", Header, styles, onShop, onAddGift, giftInventory, onEvents, onBusinessApply }) {
+export default function GiftsPage({ mode = "overview", Header, styles, onShop, onAddGift, giftInventory, onBusinessApply }) {
   const isBusiness = mode === "business";
-  const isHoliday = mode === "holiday";
   return (
-    <div className="nf nf-gifts-page">
+    <div className={isBusiness ? "nf nf-gifts-page" : "nf nf-gifts-page nf-gift-shopping"}>
       <style>{styles}</style>
       <Header title="NECTARFUSIONS GIFTS" right={<button type="button" className="btn ghost nf-back-to-shop" onClick={onShop}>Back to shop</button>} />
       <main className="nf-wrap nf-gifts-main">
-        <GiftTabs mode={mode} />
+        {isBusiness && <GiftTabs mode={mode} />}
         {isBusiness ? (
           <section className="nf-gifts-hero nf-gifts-hero-business">
             <div className="nf-gifts-hero-copy">
@@ -393,61 +434,13 @@ export default function GiftsPage({ mode = "overview", Header, styles, onShop, o
             <img src="/images/partner-gift-hexagonal.jpg" alt="NectarFusions honey in giftable packaging" />
           </section>
         ) : (
-          <section className="nf-gifts-hero">
-            <div className="nf-gifts-hero-copy">
-              <div className="nf-gifts-eyebrow">Holiday 2026 · Premium Raw Michigan Honey</div>
-              <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
-              <p>Choose a glass honey bear or explore our $25 holiday gift tins, each with a wooden honey dipper.</p>
-              <div className="nf-gifts-hero-actions">
-                <a className="nf-gifts-primary" href="/gifts/holiday">{isHoliday ? "Browse the Gift Collection ↓" : "Explore Holiday Gifts →"}</a>
-                <a className="nf-gifts-quiet" href="/gifts/business">Business & Private Label</a>
-              </div>
-            </div>
-            <img src="/images/gifts/honey-bear-gift-wrapped.jpg" alt="NectarFusions raw Michigan honey bear dressed for holiday gifting" />
-          </section>
-        )}
-
-        {!isBusiness && (
-          <>
-            <section className="nf-gifts-section" aria-labelledby="gift-collection-heading">
-              <div className="nf-gifts-section-title">
-                <div className="nf-gifts-eyebrow">Choose something sweet</div>
-                <h2 id="gift-collection-heading">Holiday Honey Bears, Ready for Gifting</h2>
-                <p>Two glass bear sizes, three honey options. Choose a flavor for the 6 oz bear or select the 13 oz raw honey bear, then add to cart and check out securely.</p>
-              </div>
-              <GiftCards onAddGift={onAddGift} giftInventory={giftInventory} />
-              <p className="nf-gifts-photo-note">Both 6 oz flavors are available with the holiday gift box. The gift photo shows the packaging, and the 360° view shows the selected flavor without wrapping.</p>
-            </section>
-            <HolidayGiftTins />
-            <section className="nf-gifts-choice-grid" aria-label="More ways to give honey">
-              <div className="nf-gifts-choice-card nf-gifts-personal">
-                <div className="nf-gifts-eyebrow">Build your own sweetness</div>
-                <h2>Know Their Favorite Flavor?</h2>
-                <p>Pick individual jars from the current NectarFusions collection and shop through our regular checkout.</p>
-                <button type="button" className="nf-gifts-card-cta" onClick={onShop}>Shop Individual Honey Jars →</button>
-              </div>
-              <div className="nf-gifts-choice-card nf-gifts-events">
-                <div className="nf-gifts-eyebrow">Celebrations & occasions</div>
-                <h2>Little Favors. Lasting Smiles.</h2>
-                <p>Plan small honey favors for weddings, showers, celebrations, and events.</p>
-                <button type="button" className="nf-gifts-card-cta" onClick={onEvents}>Explore Event Favors →</button>
-              </div>
-            </section>
-            <section className="nf-gifts-business-teaser">
-              <div>
-                <div className="nf-gifts-eyebrow">For your business</div>
-                <h2>Gifts that mean business.</h2>
-                <p>Client appreciation, employee gifting, custom labels, and private-label honey inquiries.</p>
-              </div>
-              <a href="/gifts/business" className="nf-gifts-primary">Explore Business Gifting →</a>
-            </section>
-          </>
+          <GiftPicker onAddGift={onAddGift} giftInventory={giftInventory} />
         )}
         {isBusiness && <BusinessOptions onBusinessApply={onBusinessApply} />}
-        <footer className="nf-gifts-footer">
+        {isBusiness && <footer className="nf-gifts-footer">
           <p>Have something special in mind? <a href={giftEmail("Custom Gift Inquiry", "a custom honey gift")}>Tell us what you have in mind.</a></p>
           <button type="button" onClick={onShop}>← Back to NectarFusions Honey</button>
-        </footer>
+        </footer>}
       </main>
     </div>
   );

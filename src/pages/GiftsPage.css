@@ -148,3 +148,32 @@
 .nf-gifts-image-views img{width:48px;height:48px;flex:0 0 48px;object-fit:contain;background:#fff}
 .nf-gifts-image-views button span{display:block}
 @media(max-width:680px){.nf-gifts-image-views{gap:9px}.nf-gifts-image-views button{min-width:0;padding:5px 7px;font-size:11px}.nf-gifts-image-views img{width:42px;height:42px;flex-basis:42px}}
+
+/* The personal gift flow reveals a single selection at each step. */
+.nf-gift-picker {max-width:56rem;margin:0 auto;padding:clamp(1rem,4vw,3rem) 0}
+.nf-gift-picker h1 {margin:0 0 1.8rem;font:500 clamp(2.15rem,6vw,4.4rem)/1.04 Georgia,serif;color:#30241a;letter-spacing:-.035em}
+.nf-gift-picker h1 em {color:#885d2a}
+.nf-gift-choices {margin:0 0 1.4rem;padding:0;border:0;min-width:0}
+.nf-gift-choices legend {font-weight:700;margin-bottom:.55rem;padding:0}
+.nf-gift-choices > div {display:flex;gap:.55rem;flex-wrap:wrap}
+.nf-gift-choices button {font:inherit;color:#30241a;background:#fffaf2;border:1px solid #bca885;border-radius:.65rem;padding:.65rem 1rem;min-height:46px;cursor:pointer}
+.nf-gift-choices button[aria-pressed=true] {color:#fff;background:#203d35;border-color:#203d35}
+.nf-gift-picker :focus-visible {outline:3px solid #976521;outline-offset:2px}
+.nf-gift-picker .nf-gifts-featured-grid {display:block}
+.nf-gift-picker .nf-gifts-featured-card {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.nf-gift-picker .nf-gifts-featured-copy {min-width:0;gap:.7rem}
+.nf-gift-picker .nf-gifts-image-views {flex-wrap:wrap}
+.nf-gift-tin-detail {padding:1.4rem;border:1px solid #dfcfb6;border-radius:1rem;background:#fffdf8}
+.nf-gift-tin-detail h2 {margin:0 0 .5rem}
+.nf-gift-tin-detail .nf-gifts-primary {margin-top:.5rem}
+.nf-gift-shopping :is(button,a,label,legend,input,small,span,p,strong) {font-size:max(16px,1rem)}
+.nf-gift-shopping .nf-gift-picker :is(button,a,label,legend,input,small,span,p,strong) {font-size:max(16px,1rem)}
+.nf-gift-shopping .nf-gift-picker .nf-gifts-price {font-size:1.4rem}
+@media(max-width:680px){
+  .nf-gift-shopping .nf-gifts-main {padding-inline:1rem;width:100%;box-sizing:border-box}
+  .nf-gift-picker .nf-gifts-featured-card {display:flex;flex-direction:column}
+  .nf-gift-picker .nf-gifts-featured-image {height:clamp(185px,60vw,300px)}
+  .nf-gift-picker .nf-gifts-featured-copy {padding:1rem}
+  .nf-gift-choices button {flex:1 1 auto}
+  .nf-gift-picker .nf-gifts-image-views button {min-height:44px}
+}

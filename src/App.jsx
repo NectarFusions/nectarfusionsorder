@@ -82,8 +82,8 @@ const giftTagIsValid = (value) => {
 };
 const giftCartVariantKey = (item) => [
   item.flavor_id, item.size_id, item.type,
-  item.boxed ? `boxed:${giftTagText(item.giftTag)}` : item.bulkFlavorName ? `bulk:${item.bulkFlavorName}` :
-    item.giftWrap === true ? `gift:${giftTagText(item.giftTag)}` : "standard",
+  item.pairRole || (item.boxed ? `boxed:${giftTagText(item.giftTag)}` : item.bulkFlavorName ? `bulk:${item.bulkFlavorName}` :
+    item.giftWrap === true ? `gift:${giftTagText(item.giftTag)}` : "standard"),
 ].join("|");
 const isAllowedGiftFlavor = (sizeId, name) => GIFT_VARIANTS.some(
   (variant) => variant.sizeId === sizeId && variant.flavorName === String(name ?? "").trim().toLowerCase()
@@ -12819,6 +12819,7 @@ export default function App() {
       (x) =>
         x.flavor_id === f.id &&
         x.size_id === sizeId &&
+        !x.pairRole &&
         x.type === typeId &&
         (!GIFT_SIZE_IDS.has(sizeId) ||
           (Boolean(x.boxed) === boxed && Boolean(x.giftWrap) === giftWrap && giftTagText(x.giftTag) === giftTag))
@@ -12875,7 +12876,34 @@ export default function App() {
     }));
   })();
 
+  const changeBearPair = (lines, delta) => {
+    const components = [["raw", "original"], ["cranberry", "wild cranberry"]].map(([role, name]) => ({
+      role, flavor: cat.flavors.find((f) => f.active !== false && f.name.trim().toLowerCase() === name)
+    }));
+    const size = "gift-bear-6oz";
+    if (delta > 0 && components.some(({ flavor }) => {
+      if (!flavor || !flavorAvailableForType(flavor, size, "regular")) return true;
+      const used = lines.filter((x) => x.flavor_id === flavor.id && x.size_id === size && x.type === "regular")
+        .reduce((sum, x) => sum + x.qty, 0);
+      return used + delta > inventoryLimit(flavor.id, size, "regular");
+    })) return lines;
+    const result = lines.map((x) => x.pairRole ? { ...x, qty: x.qty + delta } : x);
+    if (delta > 0) {
+      for (const {role, flavor} of components) {
+        if (!result.some((x) => x.pairRole === role)) {
+          result.push({pairRole: role, flavor_id: flavor.id, flavor: flavor.name, hex: flavor.hex,
+            size_id: size, type: "regular", qty: delta});
+        }
+      }
+    }
+    return result.filter((x) => x.qty > 0);
+  };
+
   const addGiftToCart = (giftKey, giftOptions = null) => {
+    if (giftKey === "bearPair") {
+      if (!giftInventory.bear6.available || !giftInventory.bear6cranberry.available) return;
+      setCart((lines) => changeBearPair(lines, 1));
+    } else {
     const gift = GIFT_VARIANTS.find((variant) => variant.key === giftKey);
     if (!gift || !giftInventory[giftKey]?.available) return;
     if (giftOptions?.giftWrap === true && (!giftOptions.boxed || giftOptions.giftTag) && !giftTagIsValid(giftOptions?.giftTag)) {
@@ -12887,6 +12915,7 @@ export default function App() {
     );
     if (!flavor) return;
     addJar(flavor, gift.sizeId, "regular", giftOptions);
+    }
     setErr(null);
     pushHome();
     setView("shop");
@@ -12972,6 +13001,7 @@ export default function App() {
     setCart((cc) => {
       const item = cc[i];
       if (!item) return cc;
+      if (item.pairRole) return changeBearPair(cc, d);
 
         const limit = inventoryLimit(item.flavor_id, item.size_id, item.type);
         const nextQty = item.qty + d;
@@ -12993,16 +13023,17 @@ export default function App() {
     const jars = cart.filter((x) => x.size_id === B.size).reduce((s, x) => s + x.qty, 0);
     const bundles = Math.floor(jars / B.count);
     const loose = jars - bundles * B.count;
+    const unitPrice = (x) => x.pairRole === "raw" ? 19.50 : x.pairRole === "cranberry" ? 19.49 : x.boxed ? 28.99 : sizeOf(x.size_id).price;
     const sub = bundles * B.price + loose * sizeOf(B.size).price +
-      cart.filter((x) => x.size_id !== B.size).reduce((s, x) => s + x.qty * (x.boxed ? 28.99 : sizeOf(x.size_id).price), 0);
-    const full = cart.reduce((s, x) => s + x.qty * (x.boxed ? 28.99 : sizeOf(x.size_id).price), 0);
+      cart.filter((x) => x.size_id !== B.size).reduce((s, x) => s + x.qty * unitPrice(x), 0);
+    const full = cart.reduce((s, x) => s + x.qty * unitPrice(x), 0);
     return { sub, saved: full - sub, bundles, jars };
   }, [cart, cat, B.size, B.count, B.price]);
 
   const zone = cat?.zones?.find((z) => z.zips.includes(zip.trim()));
   const subZone = cat?.zones?.find((z) => z.zips.includes(subZip.trim()));
   const outOfArea = method === "delivery" && zip.trim().length === 5 && !zone;
-  const shipsFree = !!cat && (cart.some((item) => item.boxed) || price.sub >= cat.shipFreeOver);
+  const shipsFree = !!cat && (cart.some((item) => item.boxed || item.pairRole) || price.sub >= cat.shipFreeOver);
   const toShip = cat ? Math.max(0, cat.shipFreeOver - price.sub) : 0;
   const shippingZipValid = /^(48|49)\d{3}$/.test(zip.trim());
   const shipFee = cat && !shipsFree ? cat.shipFlatFee : 0;
@@ -13312,11 +13343,11 @@ export default function App() {
     try {
       // The DB accepts one SKU quantity per line, while packaging is saved in order notes.
       const combinedItems = Array.from(cart.reduce((map, item) => {
-        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}`;
+        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}|${item.pairRole || ""}`;
         const existing = map.get(key);
         if (existing) existing.qty += item.qty;
         else map.set(key, {
-          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}),
+          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}), ...(item.pairRole ? { bear_pair: item.pairRole } : {}),
         });
         return map;
       }, new Map()).values());
@@ -13934,7 +13965,12 @@ export default function App() {
     const nextCart = [];
     let skipped = 0;
 
-    for (const item of order?.items || []) {
+    const previousItems = order?.items || [];
+    const pairItems = previousItems.filter((line) => line.size_label?.endsWith(" · Raw + Cranberry Bundle"));
+    const requestedPairs = Math.min(...["original", "wild cranberry"].map(name => pairItems
+      .filter(line => line.flavor_name?.trim().toLowerCase() === name)
+      .reduce((n, line) => n + Number(line.qty), 0)));
+    for (const item of previousItems.filter(line => !pairItems.includes(line))) {
       const flavor = cat?.flavors?.find(
         (row) => String(row.id) === String(item.flavor_id) || row.name === item.flavor_name
       );
@@ -13965,6 +14001,11 @@ export default function App() {
       });
     }
 
+    if (requestedPairs > 0) {
+      const withPairs = changeBearPair(nextCart, requestedPairs);
+      if (withPairs === nextCart) skipped += 2 * requestedPairs;
+      else nextCart.splice(0, nextCart.length, ...withPairs);
+    }
     if (!nextCart.length) {
       setErr("Those items are not currently available to reorder. Open the shop to choose today’s available flavors and sizes.");
       return { ok: false };
@@ -16580,12 +16621,12 @@ export default function App() {
                   <div className="nf-review-type-help" role="status">{typeNotice}</div>
                 )}
                 <div className="nf-final-review-items">
-                  {cart.map((item, index) => (
+                  {cart.map((item, index) => item.pairRole === "cranberry" ? null : (
                     <div className="nf-final-review-item" key={giftCartVariantKey(item)}>
                       <span className="nf-final-review-dot" style={{ background: item.hex }} />
                       <div className="nf-review-item-copy">
-                        <strong>{item.flavor}</strong>
-                          <span>{sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}</span>
+                        <strong>{item.pairRole ? "Raw + Cranberry Bear Bundle" : item.flavor}</strong>
+                          <span>{item.pairRole ? "2 × 6 oz · $38.99" : sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}</span>
                           {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                             <span className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · 1 dipper + 1 tag per bear"} {item.giftTag && `· Tag: “${item.giftTag}”`}</span>
                           )}
@@ -16844,7 +16885,7 @@ export default function App() {
             </div>
 
             <div className="nf-cart-items">
-              {cart.map((item, index) => (
+              {cart.map((item, index) => item.pairRole === "cranberry" ? null : (
                 <div
                   className="nf-cart-item"
                   key={giftCartVariantKey(item)}
@@ -16854,9 +16895,9 @@ export default function App() {
                     style={{ background: item.hex }}
                   />
                   <span className="nf-cart-item-name">
-                    <strong>{item.flavor}</strong>
+                    <strong>{item.pairRole ? "Raw + Cranberry Bear Bundle" : item.flavor}</strong>
                     <small>
-                      {sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}
+                      {item.pairRole ? "2 × 6 oz · $38.99" : sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}
                     </small>
                     {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                       <small className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · Dipper + tag"} {item.giftTag && `· “${item.giftTag}”`}</small>
