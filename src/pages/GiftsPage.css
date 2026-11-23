@@ -177,3 +177,34 @@
   .nf-gift-choices button {flex:1 1 auto}
   .nf-gift-picker .nf-gifts-image-views button {min-height:44px}
 }
+
+.nf-gift-shopping {
+  background: radial-gradient(ellipse at 88% 18%, #fce7db88, transparent 48%), linear-gradient(150deg,#fffcf4,white 75%);
+  min-height:100vh;
+}
+.nf-gift-picker .nf-photo-choices > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.65rem,2vw,1.3rem)}
+.nf-gift-picker .nf-photo-choices button {
+  display:grid;grid-template-rows:auto 1fr;overflow:hidden;padding:0;text-align:left;
+  min-width:0;border:2px solid transparent;border-radius:1.05rem;
+  background:#fff0d3;color:#462e13;box-shadow:0 4px 16px #70432118;
+}
+.nf-gift-picker .nf-photo-choices button:nth-child(2) {background:#ebf2e6;color:#284837}
+.nf-gift-picker .nf-photo-choices img {display:block;width:100%;aspect-ratio:1.85;object-fit:cover}
+.nf-gift-shopping .nf-gift-picker .nf-photo-choices span {
+  display:block;padding:.8rem clamp(.65rem,2vw,1.2rem);font:600 clamp(1.1rem,2.5vw,1.65rem)/1.2 Georgia,serif;
+}
+.nf-gift-picker .nf-photo-choices button[aria-pressed=true] {border-color:#75602f;box-shadow:0 0 0 2px #efce72}
+@media(hover:hover){.nf-gift-picker .nf-photo-choices button:hover{border-color:#ba8b33}}
+@media(max-width:600px){.nf-gift-picker .nf-photo-choices img{aspect-ratio:1.23}}
+
+.nf-gifts-page.nf-gift-shopping {
+  background-color: #f6f9f9;
+  background-image: url('/images/gifts/winter-snowflakes.png'),
+    linear-gradient(135deg, #eef5f6, #fffcf6 58%, #edf4f5);
+  background-size: 440px 360px, cover;
+  background-repeat: repeat, no-repeat;
+}
+
+.nf-tin-designs { margin-top: 1.25rem; }
+.nf-tin-designs .nf-photo-choices > div { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.nf-tin-designs .nf-photo-choices img { aspect-ratio: 2; object-fit: contain; background: white; }

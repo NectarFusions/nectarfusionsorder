@@ -277,14 +277,21 @@ const holidayTins = [
   },
 ];
 
-function GiftChoices({ label, options, value, onChange }) {
+const tinDesignPhotos = {
+  "Red Tartan": "/images/gifts/tin-red-tartan.webp",
+  "Winter Holly": "/images/gifts/tin-holly-christmas.webp",
+  "Candy Cane Green": "/images/gifts/tin-candy-cane.webp",
+};
+
+function GiftChoices({ label, options, value, onChange, photos }) {
   return (
-    <fieldset className="nf-gift-choices">
+    <fieldset className={photos ? "nf-gift-choices nf-photo-choices" : "nf-gift-choices"}>
       <legend>{label}</legend>
       <div>
         {options.map(([key, name]) => (
           <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>
-            {name}
+            {photos && <img src={photos[key]} alt="" />}
+            <span>{name}</span>
           </button>
         ))}
       </div>
@@ -310,6 +317,8 @@ function BearPairGallery() {
 }
 
 function GiftPicker({ onAddGift, giftInventory }) {
+  const [container, setContainer] = useState("");
+  const [tinDesign, setTinDesign] = useState("");
   const [category, setCategory] = useState("");
   const [selection, setSelection] = useState("");
   const [bearOption, setBearOption] = useState("single");
@@ -318,9 +327,11 @@ function GiftPicker({ onAddGift, giftInventory }) {
   return (
     <section className="nf-gift-picker">
       <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
-      <GiftChoices label="Choose a gift" options={[[ "bears", "Holiday Bears" ], [ "tins", "Gift Tins" ]]}
+      <GiftChoices label="Choose a gift"
+        photos={{ bears: "/images/gifts/holiday-gift-banner.webp", tins: "/images/gifts/holiday-tin-selection.webp" }}
+        options={[[ "bears", "Holiday Bears" ], [ "tins", "Gift Tins" ]]}
         value={category} onChange={(next) => {
-          if (next !== category) { setCategory(next); setSelection(""); setBearOption("single"); }
+          if (next !== category) { setCategory(next); setContainer(""); setTinDesign(""); setSelection(""); setBearOption("single"); }
         }} />
       {category === "bears" && <>
         <GiftChoices label="Choose a size" options={[[ "bear6", "6 oz" ], [ "bear13", "13 oz" ]]}
@@ -342,14 +353,23 @@ function GiftPicker({ onAddGift, giftInventory }) {
         ) : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
       </>}
       {category === "tins" && <>
-        <GiftChoices label="Choose a tin" options={holidayTins.map(({ name }) => [name, name])}
+        <GiftChoices label="Choose a honey assortment" options={holidayTins.map(({ name }) => [name, name])}
           value={selection} onChange={setSelection} />
         {tin && <article className="nf-gift-tin-detail">
           <h2>{tin.name}</h2>
-          <strong className="nf-gifts-price">$25.00</strong>
+          <strong className="nf-gifts-price">$30.00</strong>
           <p>{tin.flavors}</p>
-          <p>Includes one wooden honey dipper.</p>
-          <a className="nf-gifts-primary" href={giftEmail(tin.name, "the " + tin.name + " ($25 per tin)")}>Ask about availability</a>
+          <p>Includes one wooden honey dipper. Free Michigan shipping.</p>
+          <div className="nf-tin-designs">
+            <GiftChoices label="Choose your tin design" photos={tinDesignPhotos}
+              options={Object.keys(tinDesignPhotos).map(name => [name, name])}
+              value={tinDesign} onChange={setTinDesign} />
+          </div>
+          {tinDesign && <div className="nf-tin-designs"><GiftChoices label="Choose your honey containers"
+            photos={{ "2 oz glass hexagon jars": "/images/gifts/tin-glass-hexagons.webp", "2 oz plastic bears": "/images/gifts/tin-plastic-bears.webp" }}
+            options={[["2 oz glass hexagon jars", "2 oz glass hexagon jars"], ["2 oz plastic bears", "2 oz plastic bears"]]}
+            value={container} onChange={setContainer} /></div>}
+          {tinDesign && container && <a className="nf-gifts-primary" href={giftEmail(tin.name, `the ${tin.name} in the ${tinDesign} design with ${container} ($30 per tin with free Michigan shipping)`)}>Ask about availability</a>}
         </article>}
       </>}
     </section>
@@ -404,7 +424,7 @@ export function GiftsHomepageFeature({ onHoliday, onBusiness }) {
       <div className="nf-gifts-home-copy">
         <div className="nf-gifts-eyebrow">The NectarFusions gift collection · Holiday 2026</div>
         <h2 id="nf-gift-home-heading">A little honey.<br /><em>A lot of happiness.</em></h2>
-        <p>Shop Michigan honey in giftable glass bears and $25 holiday tins with a wooden honey dipper.</p>
+        <p>Shop Michigan honey in giftable glass bears and $30 holiday tins. Each tin includes a wooden honey dipper and free Michigan shipping.</p>
         <div className="nf-gifts-home-actions">
           <button type="button" className="nf-gifts-primary" onClick={onHoliday}>Explore Holiday Gifts →</button>
           <button type="button" className="nf-gifts-quiet" onClick={onBusiness}>Business & Private Label</button>
