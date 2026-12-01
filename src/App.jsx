@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import * as api from "./lib/api";
 import { MarketProductSearch } from "./components/MarketProductSearch";
+import { MarketBundle, MarketFavorites, MarketServingIdeas } from "./components/MarketSalesExtras";
 import { buildHoneyClubFulfillmentEntries, getUpcomingFulfillmentEntries } from "./lib/honeyClubFulfillment";
 import { getPartnerStoreCartCount } from "./lib/partnerStoreCart";
 import PartnerPage from "./pages/PartnerPage";
@@ -12200,6 +12201,8 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [marketMode, setMarketMode] = useState(() => /^\/market\/?$/.test(window.location.pathname));
   const [marketProductName, setMarketProductName] = useState("");
+  const [marketBrowse, setMarketBrowse] = useState(false);
+  const changeMarketQuery = useCallback((name) => {setMarketBrowse(false);setMarketProductName(name);},[]);
   const [marketStatus, setMarketStatus] = useState("loading");
   const [activeMarketIds, setActiveMarketIds] = useState([]);
   const [selectedMarketId, setSelectedMarketId] = useState("");
@@ -12637,9 +12640,41 @@ export default function App() {
 
     return [...orderedAvailable, ...unavailable];
   }, [cat, pickSize, pickType, spunEnabled]);
+  const marketNormalize = (value) => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const marketSearching = marketMode && (marketBrowse || Boolean(marketProductName.trim()));
   const marketShelf = marketMode
-    ? (marketProductName.trim() ? shelf.filter(f=>String(f.name).toLowerCase().includes(marketProductName.trim().toLowerCase())) : [])
+    ? (marketBrowse ? shelf : marketProductName.trim() ? shelf.filter(f=>marketNormalize(f.name).includes(marketNormalize(marketProductName))) : [])
     : shelf;
+  const marketFavorites = [];
+  if (marketMode && cat) {
+    const seen = new Set();
+    const picks = (cat.topPicks || []).filter(p=>p.active !== false).map(p=>({flavor:cat.flavors.find(f=>f.id===p.flavor_id),image:p.image_url}));
+    // Use configured top picks and best seller first; never invent popularity or show inactive picks.
+    const best = cat.flavors.find(f=>f.name===cat.bestSeller);
+    if(best) picks.unshift({flavor:best});
+    for(const pick of picks) {
+      const f=pick.flavor;
+      if(!f || f.active===false || seen.has(f.id) || !shopSizes.some(size=>TYPES.some(t=>flavorAvailableForType(f,size.id,t.id)))) continue;
+      seen.add(f.id); marketFavorites.push({flavor:f,image:pick.image||flavorImage(f)});
+      if(marketFavorites.length===3) break;
+    }
+  }
+  const chooseMarketFavorite = (flavor) => {
+    if (!flavorAvailableForType(flavor,pickSize,pickType)) {
+      const available=shopSizes.flatMap(size=>TYPES.map(t=>({size,type:t.id}))).find(v=>flavorAvailableForType(flavor,v.size.id,v.type));
+      if(available){setPickSize(available.size.id);setPickType(available.type);}
+    }
+    changeMarketQuery(flavor.name);
+    window.requestAnimationFrame(()=>document.getElementById("nf-market-search")?.scrollIntoView({block:"start"}));
+  };
+  const browseMarketBundle = () => {
+    setCartOpen(false);
+    setMarketProductName("");
+    setMarketBrowse(true);
+    setPickSize(B.size);
+    setPickType("regular");
+    window.requestAnimationFrame(()=>document.getElementById("nf-market-results")?.scrollIntoView({block:"start"}));
+  };
 
   const inventoryLimit = (flavorId, sizeId, type) => {
     const flavor = cat?.flavors?.find((f) => f.id === flavorId);
@@ -15756,12 +15791,15 @@ export default function App() {
         </>}
 
         {marketMode && <>
-          <MarketProductSearch query={marketProductName} onQuery={setMarketProductName} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
-          {marketProductName.trim() && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
+          <MarketProductSearch query={marketProductName} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
+          <MarketBundle bundle={B} size={cat.sizes.find(size=>size.id===B.size)} jars={price.jars} saved={price.saved} onBrowse={browseMarketBundle}/>
+          {!marketSearching && <MarketFavorites favorites={marketFavorites} onChoose={chooseMarketFavorite}/>}
+          {marketBrowse && <button type="button" className="btn ghost" onClick={()=>setMarketBrowse(false)} style={{marginBottom:12}}>Back to Scan &amp; Shop</button>}
+          {marketSearching && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
         </>}
-        {(!marketMode || (marketProductName.trim() && marketShelf.length>0)) && <div className="nf-sticky-size-switcher" style={marketMode?{position:"static"}:undefined}>
+        {(!marketMode || (marketSearching && marketShelf.length>0)) && <div className="nf-sticky-size-switcher" style={marketMode?{position:"static"}:undefined}>
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
               <span>Jar Size</span>
@@ -16119,13 +16157,14 @@ export default function App() {
         </div>}
 
 
-        {(!marketMode || marketProductName.trim()) && <>
+        {(!marketMode || marketSearching) && <>
         <div
+          id={marketMode?"nf-market-results":undefined}
           className="nf-section-row nf-flavor-section-row"
           style={{ marginTop: 30 }}
         >
           <div>
-            <h2 className="nf-section-title">{marketMode ? "Search results" : "Pick Your Flavors"}</h2>
+            <h2 className="nf-section-title">{marketMode ? (marketBrowse?"Explore flavors":"Search results") : "Pick Your Flavors"}</h2>
             <div className="nf-section-note" style={{ marginTop: 4 }}>
               Adding {sizeOf(pickSize).label} · {typeName(pickType)}
             </div>
@@ -16219,6 +16258,7 @@ export default function App() {
                           : `${Math.max(0, limit - quantityInCart)} available`}
                     </div>
 
+                    {marketMode && <MarketServingIdeas name={f.name}/>}
                     {!inCart ? (
                       <button
                         className="nf-pick-add"
@@ -16982,6 +17022,7 @@ export default function App() {
             </div>
 
             <div className="nf-cart-summary">
+              {marketMode && <MarketBundle compact bundle={B} size={cat.sizes.find(size=>size.id===B.size)} jars={price.jars} saved={price.saved} onBrowse={browseMarketBundle}/>}
               <div className="nf-cart-totals">
                 <div className="nf-cart-totals-row">
                   <span>Merchandise subtotal</span>
