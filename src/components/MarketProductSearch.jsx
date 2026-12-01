@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
+import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 
 export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status, giftScanOnly=false, autoScan=false, onGifts }) {
   const [mode, setMode] = useState(autoScan?"scan":query ? (scanned?"result":"search") : "");
@@ -15,25 +16,23 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       if (stream?.getTracks) stream.getTracks().forEach(track => track.stop());
       if (element) element.srcObject = null;
     };
-    const reader = new BrowserMultiFormatReader();
+    const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]]]);
+    const reader = new BrowserMultiFormatReader(hints);
     reader.decodeFromVideoDevice(undefined, element, (result, _error, ctrl) => {
-      if (!active || !result) return;
+      if (!active || !result || result.getBarcodeFormat() !== BarcodeFormat.CODE_128) return;
       const code = result.getText().trim();
-      if (!code || code.length > 160) {setMessage("This label is not recognized.");return;}
+      if (!code || code.length > 160) {setMessage("This lot barcode is not recognized.");return;}
       active = false;
       ctrl.stop();
       stopTracks();
-      setMessage("Checking product label…");
+      setMessage("Checking lot barcode…");
       fetch("/.netlify/functions/market-lot-lookup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})}).then(async response=>{
         const data=await response.json();
         if(response.ok&&data.lot){onQuery(data.lot.flavorName,true,data.lot);setMode("result");setMessage("Matched lot "+data.lot.code+".");return;}
-        if(response.status===404&&!/^(https?:|www\.|NFOS[-_]|LEGACY[-_]|NF[-_]|[A-Z]+[-_]\d{6,})/i.test(code)&&!/^\d+$/.test(code)){
-          onQuery(code,true);setMode("result");setMessage("Product name matched separately from lot tracking. Confirm size and texture.");return;
-        }
         setMode("");setMessage(data.error||"This lot cannot be purchased. Ask a team member for help.");
       }).catch(()=>{setMode("");setMessage("Could not verify this lot. Please scan again.");});
     }).then(c => { controls = c; if (!active) { c.stop(); stopTracks(); } }).catch(() => {
-      if (active) { setMode("search"); setMessage("Camera unavailable. Search by product name instead."); }
+      if (active) { setMode("search"); setMessage("Camera unavailable. Try again or use Search products separately."); }
     });
     return () => { active = false; controls?.stop(); stopTracks(); };
   }, [mode, onQuery]);
@@ -52,7 +51,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5C10 7 12 8 12 8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5C14 7 12 8 12 8Z"/></svg><span>Holiday Gift Sets</span>
       </button>}
     </div>}
-    {mode==="scan" && <><video ref={video} autoPlay muted playsInline style={{width:"100%",maxHeight:230,marginTop:12,borderRadius:10}}/><p style={{fontSize:13}}>Point your camera at the product QR label.</p></>}
+    {mode==="scan" && <><video ref={video} autoPlay muted playsInline style={{width:"100%",maxHeight:230,marginTop:12,borderRadius:10}}/><p style={{fontSize:13}}>Point your camera at the printed lot barcode.</p></>}
     {mode==="result"&&<p style={{fontSize:14,margin:"12px 0 0"}}><strong>Scanned:</strong> {query}</p>}
     {!giftScanOnly&&mode==="search" && <div style={{marginTop:12}}>
       <label htmlFor="nf-market-product-name" style={{fontSize:13,fontWeight:700}}>Product name</label>
