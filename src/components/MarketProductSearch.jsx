@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BrowserQRCodeReader } from "@zxing/browser";
+import { BrowserMultiFormatReader } from "@zxing/browser";
 
 export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status, giftScanOnly=false, autoScan=false, onGifts }) {
   const [mode, setMode] = useState(autoScan?"scan":query ? (scanned?"result":"search") : "");
@@ -15,20 +15,23 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       if (stream?.getTracks) stream.getTracks().forEach(track => track.stop());
       if (element) element.srcObject = null;
     };
-    const reader = new BrowserQRCodeReader();
+    const reader = new BrowserMultiFormatReader();
     reader.decodeFromVideoDevice(undefined, element, (result, _error, ctrl) => {
       if (!active || !result) return;
-      const name = result.getText().trim();
-      if (!name || name.length > 120 || /^(https?:|www\.)/i.test(name)) {
-        setMessage("This QR does not contain a product name. Search by name instead.");
-        return;
-      }
+      const code = result.getText().trim();
+      if (!code || code.length > 160) {setMessage("This label is not recognized.");return;}
       active = false;
       ctrl.stop();
       stopTracks();
-      onQuery(name,true);
-      setMode("result");
-      setMessage("Select the size and texture of the honey you have in hand.");
+      setMessage("Checking product label…");
+      fetch("/.netlify/functions/market-lot-lookup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})}).then(async response=>{
+        const data=await response.json();
+        if(response.ok&&data.lot){onQuery(data.lot.flavorName,true,data.lot);setMode("result");setMessage("Matched lot "+data.lot.code+".");return;}
+        if(response.status===404&&!/^(https?:|www\.|NFOS[-_]|LEGACY[-_]|NF[-_]|[A-Z]+[-_]\d{6,})/i.test(code)&&!/^\d+$/.test(code)){
+          onQuery(code,true);setMode("result");setMessage("Product name matched separately from lot tracking. Confirm size and texture.");return;
+        }
+        setMode("");setMessage(data.error||"This lot cannot be purchased. Ask a team member for help.");
+      }).catch(()=>{setMode("");setMessage("Could not verify this lot. Please scan again.");});
     }).then(c => { controls = c; if (!active) { c.stop(); stopTracks(); } }).catch(() => {
       if (active) { setMode("search"); setMessage("Camera unavailable. Search by product name instead."); }
     });
