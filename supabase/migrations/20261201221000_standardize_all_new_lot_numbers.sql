@@ -30,7 +30,7 @@ begin
  v_original:=nullif(btrim(new.lot_code),'');
  perform pg_advisory_xact_lock(hashtextextended(v_prefix,0));
  -- An explicitly selected existing standardized receipt lot can be reused by the existing upsert.
- if v_original ~ '^NF-[0-9]{6}-[A-Z0-9]{3}-[0-9]{2,}$' and exists(select 1 from public.nfos_lots l where l.item_id=new.item_id and l.lot_code=v_original) then
+ if new.production_date is null and v_original ~ '^NF-[0-9]{6}-[A-Z0-9]{3}-[0-9]{2,}$' and exists(select 1 from public.nfos_lots l where l.item_id=new.item_id and l.lot_code=v_original) then
    new.lot_code:=v_original;
    new.barcode_value:=(select l.barcode_value from public.nfos_lots l where l.item_id=new.item_id and l.lot_code=v_original);
    return new;
