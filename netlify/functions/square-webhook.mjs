@@ -1,3 +1,4 @@
+import { notifyMarketPayment } from "./_market-paid-notification.mjs";
 /* ============================================================
    SQUARE WEBHOOK  —  /.netlify/functions/square-webhook
 
@@ -145,6 +146,9 @@ export default async (req) => {
           }).eq("id", order.id);
           console.log("Order paid:", order.id);
         }
+
+        // In-app notice is idempotent across Square webhook deliveries.
+        if (order) await notifyMarketPayment(supa, order.id, p);
 
         const { data: partnerStoreOrder } = await supa
           .from("partner_store_orders")
