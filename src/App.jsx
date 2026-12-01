@@ -15841,14 +15841,14 @@ export default function App() {
             const inCart=cart.filter(x=>x.flavor_id===flavor.id&&x.size_id===sizeId&&x.type==="regular").reduce((n,x)=>n+x.qty,0);
             const remaining=row?.in_stock===true&&row.on_hand!=null&&Number.isInteger(Number(row.on_hand))?Math.max(0,Number(row.on_hand)-inCart):0;
             const isTin=sizeId.startsWith("gift-tin-");
-            const options=marketTinOptions[sizeId]||{};
+            const options={tinAssortment:"Holiday Honey Assortment",...(marketTinOptions[sizeId]||{})};
             const updateOption=(key,value)=>setMarketTinOptions(prev=>({...prev,[sizeId]:{...prev[sizeId],[key]:value}}));
             return <article key={sizeId+flavorName} style={{border:"1px solid #e4d9c8",borderRadius:12,padding:12,display:"grid",gridTemplateColumns:"86px minmax(0,1fr)",gap:12,alignItems:"center"}}>
               <img src={image} alt={title} loading="lazy" style={{width:86,height:86,objectFit:"contain",borderRadius:8}}/>
               <div style={{minWidth:0}}><strong style={{fontSize:16}}>{title}</strong><p style={{fontSize:13,margin:"4px 0"}}>{description}</p>
               <p style={{fontSize:14,margin:"6px 0"}}><b>{money(size.price)}</b> · {remaining?remaining+" available":"Sold out"}</p>
-              {isTin&&<div style={{display:"grid",gap:6,marginBottom:8}}><label style={{fontSize:12}}>Honey assortment<select style={{width:"100%",fontSize:16}} value={options.tinAssortment||""} onChange={e=>updateOption("tinAssortment",e.target.value)}><option value="">Choose assortment</option>{["Cozy Christmas Tin","Tea Lover’s Tin","Sweet Heat Tin"].map(v=><option key={v}>{v}</option>)}</select></label><label style={{fontSize:12}}>Honey containers<select style={{width:"100%",fontSize:16}} value={options.tinContainer||""} onChange={e=>updateOption("tinContainer",e.target.value)}><option value="">Choose containers</option>{["2 oz glass hexagon jars","2 oz plastic bears"].map(v=><option key={v}>{v}</option>)}</select></label></div>}
-              <button className="btn solid" type="button" disabled={!remaining||(isTin&&(!options.tinAssortment||!options.tinContainer))} style={{width:"100%",minHeight:44,whiteSpace:"normal"}} onClick={()=>addJar(flavor,sizeId,"regular",isTin?options:null)}>{remaining?"Add to cart":"Unavailable"}</button></div>
+              {isTin&&<div style={{display:"grid",gap:6,marginBottom:8}}><label style={{fontSize:12}}>Honey containers<select style={{width:"100%",fontSize:16}} value={options.tinContainer||""} onChange={e=>updateOption("tinContainer",e.target.value)}><option value="">Choose containers</option>{["2 oz glass hexagon jars","2 oz plastic bears"].map(v=><option key={v}>{v}</option>)}</select></label></div>}
+              <button className="btn solid" type="button" disabled={!remaining||(isTin&&!options.tinContainer)} style={{width:"100%",minHeight:44,whiteSpace:"normal"}} onClick={()=>addJar(flavor,sizeId,"regular",isTin?options:null)}>{remaining?"Add to cart":"Unavailable"}</button></div>
             </article>;
           })}
           </div>
