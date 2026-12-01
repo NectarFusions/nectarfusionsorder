@@ -12198,12 +12198,11 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   const [cart, setCart] = useState([]);
-  const [marketMode] = useState(() => /^\/market\/?$/.test(window.location.pathname));
+  const [marketMode, setMarketMode] = useState(() => /^\/market\/?$/.test(window.location.pathname));
   const [marketProductName, setMarketProductName] = useState("");
   const [marketStatus, setMarketStatus] = useState("loading");
   const [activeMarketIds, setActiveMarketIds] = useState([]);
   const [selectedMarketId, setSelectedMarketId] = useState("");
-  const marketScrolled = useRef(false);
   const activeMarkets = useMemo(() => (cat?.marketDates || []).filter(m => activeMarketIds.includes(m.id)), [cat, activeMarketIds]);
   const marketEntry = activeMarkets.find(m=>m.id===selectedMarketId) || (activeMarkets.length===1 ? activeMarkets[0] : null);
   useEffect(() => {
@@ -12528,6 +12527,7 @@ export default function App() {
 
   useEffect(() => {
     const syncRouteFromLocation = () => {
+      setMarketMode(/^\/market\/?$/.test(window.location.pathname));
       const nextView = partnerLoginFromUrl()
         ? "partnerPortal"
         : myNectarFusionsFromUrl()
@@ -12637,8 +12637,8 @@ export default function App() {
 
     return [...orderedAvailable, ...unavailable];
   }, [cat, pickSize, pickType, spunEnabled]);
-  const marketShelf = marketMode && marketProductName.trim()
-    ? shelf.filter(f=>String(f.name).toLowerCase().includes(marketProductName.trim().toLowerCase()))
+  const marketShelf = marketMode
+    ? (marketProductName.trim() ? shelf.filter(f=>String(f.name).toLowerCase().includes(marketProductName.trim().toLowerCase())) : [])
     : shelf;
 
   const inventoryLimit = (flavorId, sizeId, type) => {
@@ -13150,11 +13150,8 @@ export default function App() {
     if (marketMode && marketEntry) setMethod("market");
   }, [marketMode, marketEntry?.id]);
   useEffect(() => {
-    if (!marketMode || !cat || view !== "shop" || marketScrolled.current) return;
-    marketScrolled.current = true;
-    const timer = window.setTimeout(()=>document.getElementById("nf-market-search")?.scrollIntoView({block:"start",behavior:"instant"}),120);
-    return ()=>window.clearTimeout(timer);
-  }, [marketMode, cat, view]);
+    if (marketMode && view === "shop") window.scrollTo(0,0);
+  }, [marketMode, view]);
 
   useEffect(() => {
     if (method !== "delivery" || slot?.kind !== "delivery") return;
@@ -15249,6 +15246,12 @@ export default function App() {
   /* ================= SHOP ================= */
   return (
     <div className="nf"><style>{CSS}</style>
+      {marketMode ? (
+        <header style={{background:"#fff",borderBottom:"1px solid #E7DCC9",padding:"12px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,color:c.darkBrown,fontWeight:800}}><Logo size={38}/> NectarFusions</div>
+          {cartCount > 0 && <button type="button" className="btn solid" aria-label={`Open cart with ${cartCount} items`} onClick={()=>{setCheckoutOpen(false);setCartOpen(true);}}>Cart · {cartCount}</button>}
+        </header>
+      ) : <>
       <Header big right={nav} />
       <GiftsHomepageFeature
         onHoliday={() => setView("holidayGifts")}
@@ -15267,6 +15270,7 @@ export default function App() {
         </a>
       </section>
 
+      </>}
       {typeInfo && (
         <div
           role="dialog"
@@ -15329,7 +15333,7 @@ export default function App() {
         </div>
       )}
 
-      <section className="nf-showcase">
+      {!marketMode && <section className="nf-showcase">
         <div className="nf-wrap">
           <div className="nf-promo-grid">
             <article className="nf-promo-card nf-bundle-promo-card">
@@ -15577,12 +15581,13 @@ export default function App() {
 
 
         </div>
-      </section>
+      </section>}
 
-      <div className="nf-wrap nf-order-shell" id="order-section">
+      <div className="nf-wrap nf-order-shell" id="order-section" style={marketMode?{paddingTop:12,paddingBottom:24,maxWidth:640}:undefined}>
         <div className="nf-order-panel">
           {err && <div className="err" style={{ marginBottom: 16 }}>{err}</div>}
 
+        {!marketMode && <>
         <button className="card nf-club-card" onClick={() => setView("subscribe")}
           style={{ width: "100%", padding: "13px 15px", marginBottom: 24, cursor: "pointer", textAlign: "left",
             display: "flex", alignItems: "center", gap: 11, borderColor: c.gold, background: "#FFFBF0" }}>
@@ -15748,14 +15753,15 @@ export default function App() {
             )}
           </div>
         </section>
+        </>}
 
         {marketMode && <>
           <MarketProductSearch query={marketProductName} onQuery={setMarketProductName} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
+          {marketProductName.trim() && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
-          </div>
+          </div>}
         </>}
-        <div className="nf-sticky-size-switcher">
+        {(!marketMode || (marketProductName.trim() && marketShelf.length>0)) && <div className="nf-sticky-size-switcher" style={marketMode?{position:"static"}:undefined}>
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
               <span>Jar Size</span>
@@ -15786,9 +15792,9 @@ export default function App() {
               ))}
             </div>
           </div>
-        </div>
+        </div>}
 
-        <div className="nf-top-picks-after-builder" style={marketMode ? {display:"none"} : undefined}>
+        {!marketMode && <div className="nf-top-picks-after-builder">
           <div className="nf-section-row">
             <h2 className="nf-section-title">Top Picks</h2>
             <div className="nf-section-note">Customer favorites</div>
@@ -16110,15 +16116,16 @@ export default function App() {
               );
             })}
           </div>
-        </div>
+        </div>}
 
 
+        {(!marketMode || marketProductName.trim()) && <>
         <div
           className="nf-section-row nf-flavor-section-row"
           style={{ marginTop: 30 }}
         >
           <div>
-            <h2 className="nf-section-title">Pick Your Flavors</h2>
+            <h2 className="nf-section-title">{marketMode ? "Search results" : "Pick Your Flavors"}</h2>
             <div className="nf-section-note" style={{ marginTop: 4 }}>
               Adding {sizeOf(pickSize).label} · {typeName(pickType)}
             </div>
@@ -16255,6 +16262,9 @@ export default function App() {
           </div>
         )}
 
+        </>}
+
+        {marketMode && cartCount > 0 && <button type="button" className="btn solid" style={{width:"100%",margin:"12px 0",padding:14}} onClick={()=>{setCheckoutOpen(false);setCartOpen(true);}}>View cart · {cartCount} {cartCount===1?"item":"items"}</button>}
         {cart.length > 0 && checkoutOpen && (
           <div
             className="nf-checkout-overlay"
@@ -16548,7 +16558,7 @@ export default function App() {
           </div>
         )}
 
-        {cart.length === 0 && shelf.length > 0 && (
+        {!marketMode && cart.length === 0 && shelf.length > 0 && (
           <div className="nf-empty" style={{ textAlign: "center", color: c.tan }}>
             <div className="display" style={{ fontSize: 28, color: c.darkBrown }}>YOUR HONEY BOX IS WAITING</div>
             <div style={{ fontSize: 14, marginTop: 7 }}>Choose your first flavor to begin.</div>
@@ -16557,6 +16567,14 @@ export default function App() {
 
         </div>
 
+        {marketMode ? <section className="card" aria-label="Reviews" style={{padding:18,marginTop:16}}>
+          <h2 style={{fontSize:22,margin:"0 0 8px"}}>Reviews</h2>
+          <p style={{margin:"0 0 14px"}}>Tell us what you think of your honey.</p>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <a className="btn" href="/reviews" target="_blank" rel="noopener noreferrer">Read reviews</a>
+            <a className="btn solid" href="/reviews#nf-leave-review" target="_blank" rel="noopener noreferrer">Leave a review</a>
+          </div>
+        </section> : <>
         <ReviewHomeCard
           onRead={() => setView("reviews")}
           onLeave={() => {
@@ -16599,6 +16617,7 @@ export default function App() {
             </a>
           </div>
         </footer>
+        </>}
       </div>
 
       {continueHelp && (
