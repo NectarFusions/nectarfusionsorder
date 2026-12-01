@@ -15749,7 +15749,12 @@ export default function App() {
           </div>
         </section>
 
-        {marketMode && <MarketProductSearch query={marketProductName} onQuery={setMarketProductName} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>}
+        {marketMode && <>
+          <MarketProductSearch query={marketProductName} onQuery={setMarketProductName} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
+            {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
+          </div>
+        </>}
         <div className="nf-sticky-size-switcher">
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
@@ -15783,7 +15788,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className="nf-top-picks-after-builder">
+        <div className="nf-top-picks-after-builder" style={marketMode ? {display:"none"} : undefined}>
           <div className="nf-section-row">
             <h2 className="nf-section-title">Top Picks</h2>
             <div className="nf-section-note">Customer favorites</div>
