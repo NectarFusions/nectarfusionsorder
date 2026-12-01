@@ -7,36 +7,94 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
   const [message, setMessage] = useState("");
   const video = useRef(null);
   const input = useRef(null);
+  const photo = useRef(null);
+  const generation = useRef(0);
+  const [cameras,setCameras]=useState([]);
+  const [cameraId,setCameraId]=useState("");
+  const [torchAvailable,setTorchAvailable]=useState(false);
+  const [torchOn,setTorchOn]=useState(false);
+  const trackRef=useRef(null);
+  const readerForLots=()=>new BrowserMultiFormatReader(new Map([[DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.CODE_128]],[DecodeHintType.TRY_HARDER,true]]));
+  async function lookupLot(result,valid){
+    if(result.getBarcodeFormat()!==BarcodeFormat.CODE_128)throw Error("Scan the printed lot barcode, not a QR code.");
+    const code=result.getText().trim();
+    if(!code||code.length>160)throw Error("Invalid lot barcode.");
+    if(!valid())return;
+    setMessage("Checking lot barcode…");
+    const response=await fetch("/.netlify/functions/market-lot-lookup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+    const data=await response.json();
+    if(!valid())return;
+    if(response.ok&&data.lot){onQuery(data.lot.flavorName,true,data.lot);setMode("result");setMessage("Matched lot "+data.lot.code+".");return;}
+    throw Error(data.error||"This lot cannot be purchased. Ask a team member for help.");
+  }
+  async function focusCamera(track){
+    try{
+      const caps=track?.getCapabilities?.();
+      const focusMode=caps?.focusMode;
+      if(Array.isArray(focusMode)&&focusMode.includes("continuous"))await track.applyConstraints({advanced:[{focusMode:"continuous"}]});
+      else if(Array.isArray(focusMode)&&focusMode.includes("single-shot"))await track.applyConstraints({advanced:[{focusMode:"single-shot"}]});
+    }catch{/* Some mobile browsers manage focus themselves. */}
+  }
   useEffect(() => {
-    if (mode !== "scan") return;
-    let active = true, controls;
-    const element = video.current;
-    const stopTracks = () => {
-      const stream = element?.srcObject;
-      if (stream?.getTracks) stream.getTracks().forEach(track => track.stop());
-      if (element) element.srcObject = null;
+    if(mode!=="scan")return;
+    let disposed=false,found=false,controls,stream;
+    const run=++generation.current;
+    const element=video.current;
+    const valid=()=>!disposed&&generation.current===run;
+    const stop=()=>{
+      controls?.stop();
+      stream?.getTracks().forEach(t=>t.stop());
+      if(element)element.srcObject=null;
+      trackRef.current=null;
     };
-    const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]]]);
-    const reader = new BrowserMultiFormatReader(hints);
-    reader.decodeFromVideoDevice(undefined, element, (result, _error, ctrl) => {
-      if (!active || !result || result.getBarcodeFormat() !== BarcodeFormat.CODE_128) return;
-      const code = result.getText().trim();
-      if (!code || code.length > 160) {setMessage("This lot barcode is not recognized.");return;}
-      active = false;
-      ctrl.stop();
-      stopTracks();
-      setMessage("Checking lot barcode…");
-      fetch("/.netlify/functions/market-lot-lookup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})}).then(async response=>{
-        const data=await response.json();
-        if(response.ok&&data.lot){onQuery(data.lot.flavorName,true,data.lot);setMode("result");setMessage("Matched lot "+data.lot.code+".");return;}
-        setMode("");setMessage(data.error||"This lot cannot be purchased. Ask a team member for help.");
-      }).catch(()=>{setMode("");setMessage("Could not verify this lot. Please scan again.");});
-    }).then(c => { controls = c; if (!active) { c.stop(); stopTracks(); } }).catch(() => {
-      if (active) { setMode("search"); setMessage("Camera unavailable. Try again or use Search products separately."); }
-    });
-    return () => { active = false; controls?.stop(); stopTracks(); };
-  }, [mode, onQuery]);
-  const back = () => {setMode("");onQuery("");setMessage("");};
+    setTorchAvailable(false);setTorchOn(false);
+    (async()=>{
+      const device=cameraId?{deviceId:{exact:cameraId}}:{facingMode:{ideal:"environment"}};
+      try{
+        try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...device,width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}});}
+        catch(error){if(error.name==="NotAllowedError")throw error;stream=await navigator.mediaDevices.getUserMedia({audio:false,video:device});}
+        if(!valid()){stop();return;}
+        const track=stream.getVideoTracks()[0];
+        trackRef.current=track;
+        await focusCamera(track);
+        if(!valid()){stop();return;}
+        setTorchAvailable(Boolean(track.getCapabilities?.()?.torch));
+        navigator.mediaDevices.enumerateDevices().then(list=>{if(valid())setCameras(list.filter(d=>d.kind==="videoinput"));}).catch(()=>{});
+        const reader=readerForLots();
+        controls=await reader.decodeFromStream(stream,element,(result,_error,ctrl)=>{
+          if(!valid()||found||!result||result.getBarcodeFormat()!==BarcodeFormat.CODE_128)return;
+          found=true;ctrl.stop();stop();
+          lookupLot(result,valid).catch(error=>{if(valid()){setMode("idle");setMessage(error.message||"Could not verify this lot. Scan again.");}});
+        });
+        if(!valid()||found)stop();
+      }catch(error){
+        stop();
+        if(valid()&&!found){setMode("idle");setMessage("Camera unavailable. Try again or take a barcode photo.");}
+      }
+    })();
+    return ()=>{disposed=true;generation.current++;stop();};
+  },[mode,cameraId,onQuery]);
+  const switchCamera=()=>{
+    const current=trackRef.current?.getSettings?.()?.deviceId||cameraId;
+    const index=cameras.findIndex(d=>d.deviceId===current);
+    if(cameras.length>1){setCameraId(cameras[(index+1)%cameras.length].deviceId);setMessage("");}
+  };
+  const toggleTorch=async()=>{
+    try{await trackRef.current?.applyConstraints({advanced:[{torch:!torchOn}]});setTorchOn(v=>!v);}catch{setMessage("Flashlight is unavailable on this camera.");}
+  };
+  const takePhoto=()=>{setMode("photo");setMessage("");photo.current?.click();};
+  const readPhoto=async(e)=>{
+    const file=e.target.files?.[0];e.target.value="";
+    if(!file)return;
+    const run=++generation.current;
+    const valid=()=>generation.current===run;
+    const url=URL.createObjectURL(file);
+    setMode("photo");setMessage("Reading barcode photo…");
+    try{const result=await readerForLots().decodeFromImageUrl(url);await lookupLot(result,valid);}
+    catch(error){if(valid()){setMode("idle");setMessage("Could not read or verify this barcode. Keep the bars sharp and fully visible, then try again.");}}
+    finally{URL.revokeObjectURL(url);}
+  };
+  const back = () => {generation.current++;setMode("");onQuery("");setMessage("");};
   return <section id="nf-market-search" className={giftScanOnly?"card":"nf-market-launcher"} style={giftScanOnly?{padding:12,margin:"0 0 12px"}:undefined} aria-label="Scan and shop">
     {!giftScanOnly&&<h1>Scan &amp; Shop</h1>}
     {!giftScanOnly&&<div className="nf-market-actions">
@@ -44,14 +102,28 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <svg width="39" height="39" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>
         <span>Scan a product</span>
       </button>
-      <button className="nf-market-action" type="button" aria-pressed={mode==="search"} onClick={()=>{setMessage("");onQuery(query);setMode("search");requestAnimationFrame(()=>input.current?.focus());}}>
+      <button className="nf-market-action" type="button" aria-pressed={mode==="search"} onClick={()=>{generation.current++;setMessage("");onQuery(query);setMode("search");requestAnimationFrame(()=>input.current?.focus());}}>
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search products</span>
       </button>
       {onGifts&&<button className="nf-market-action" type="button" onClick={()=>{setMode("");setMessage("");onGifts();}}>
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5C10 7 12 8 12 8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5C14 7 12 8 12 8Z"/></svg><span>Holiday Gift Sets</span>
       </button>}
     </div>}
-    {mode==="scan" && <><video ref={video} autoPlay muted playsInline style={{width:"100%",maxHeight:230,marginTop:12,borderRadius:10}}/><p style={{fontSize:13}}>Point your camera at the printed lot barcode.</p></>}
+    <input ref={photo} type="file" accept="image/*" capture="environment" onChange={readPhoto} style={{display:"none"}} aria-label="Take a photo of the printed lot barcode"/>
+    {mode==="scan" && <div style={{marginTop:12}}>
+      <div style={{position:"relative",width:"100%",aspectRatio:"2.4 / 1",overflow:"hidden",borderRadius:12,background:"#171717",isolation:"isolate"}}>
+        <video ref={video} autoPlay muted playsInline onClick={()=>focusCamera(trackRef.current)} style={{display:"block",width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",borderRadius:0}}/>
+        <div aria-hidden="true" style={{position:"absolute",inset:"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}><div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/></div>
+      </div>
+      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Line up the entire barcode inside the rectangle. Hold steady about 6–10 inches away and move back slightly if blurry.</p>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
+        {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
+        {torchAvailable&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={toggleTorch}>{torchOn?"Flashlight off":"Flashlight on"}</button>}
+        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={takePhoto}>Take barcode photo</button>
+      </div>
+    </div>}
+    {(mode==="idle"||mode==="photo")&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="btn" type="button" onClick={()=>{generation.current++;setMode("scan");setMessage("");}}>Try scanner again</button><button className="btn ghost" type="button" onClick={takePhoto}>Take barcode photo</button></div>}
     {mode==="result"&&<p style={{fontSize:14,margin:"12px 0 0"}}><strong>Scanned:</strong> {query}</p>}
     {!giftScanOnly&&mode==="search" && <div style={{marginTop:12}}>
       <label htmlFor="nf-market-product-name" style={{fontSize:13,fontWeight:700}}>Product name</label>
