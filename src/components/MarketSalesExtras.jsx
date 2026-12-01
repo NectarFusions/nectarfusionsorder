@@ -1,11 +1,9 @@
-import { Fragment } from "react";
-
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const ideas = [
+  [/applewood/, ["Brush over grilled pork", "Mix into barbecue sauce", "Pair with sharp cheddar"]],
   [/chipotle|smoky|smokey|smoked/, ["Glaze grilled chicken or salmon", "Drizzle over pizza or tacos", "Stir into BBQ sauce"]],
   [/jalapeno/, ["Finish tacos or nachos", "Whisk into lime vinaigrette", "Pair with cream cheese and crackers"]],
   [/thai|chili|pepper/, ["Drizzle over stir-fries", "Glaze chicken wings", "Finish roasted vegetables"]],
-  [/applewood/, ["Brush over grilled pork", "Mix into barbecue sauce", "Pair with sharp cheddar"]],
   [/cinnamon/, ["Stir into coffee or oatmeal", "Drizzle over baked apples", "Spread on toast"]],
   [/vanilla/, ["Sweeten coffee or chai", "Drizzle over yogurt or pancakes", "Use in baking"]],
   [/lemon/, ["Stir into hot or iced tea", "Whisk into salad dressing", "Glaze fish or chicken"]],
