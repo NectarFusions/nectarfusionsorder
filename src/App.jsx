@@ -11864,6 +11864,23 @@ html {
 }
 
 
+
+/* QR market: match the clean stacked Scan & Shop reference. */
+.nf-market-page { background:#fafafa !important; min-height:100vh; }
+.nf-market-shell.nf-order-shell { margin:0 auto !important; padding:14px 15px 28px !important; width:100%; box-sizing:border-box; }
+.nf-market-shell > .nf-order-panel { background:transparent !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; padding:0 !important; }
+.nf-market-page .nf-market-cart-pill { position:fixed; top:calc(30px + env(safe-area-inset-top,0px)); right:max(31px,calc((100vw - 640px)/2 + 31px)); z-index:350; display:flex; align-items:center; justify-content:center; gap:10px; min-width:76px; height:48px; border:0; border-radius:999px; background:#191919; color:#fff; font:500 18px/1 system-ui,sans-serif; padding:0 16px; cursor:pointer; box-shadow:none; }
+.nf-market-page .nf-market-cart-pill:focus-visible,.nf-market-page .nf-market-action:focus-visible { outline:3px solid #777; outline-offset:3px; }
+.nf-market-page .nf-market-launcher { background:#fff; border:1px solid #e2e2e2; border-radius:22px; padding:18px 18px 16px; margin:0 0 14px; color:#101010; box-shadow:none; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+.nf-market-page .nf-market-launcher h1 { margin:0 0 16px; padding-right:92px; min-height:48px; display:flex; align-items:center; font:600 clamp(23px,5.5vw,32px)/1.15 system-ui,sans-serif; letter-spacing:-.65px; color:#101010; }
+.nf-market-page .nf-market-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; }
+.nf-market-page .nf-market-action { box-sizing:border-box; width:100%; min-height:61px; display:flex; align-items:center; justify-content:center; gap:10px; padding:13px 10px; border:1px solid #e1e1e1; border-radius:16px; background:#fff; color:#101010; font:400 clamp(18px,4.5vw,25px)/1.2 system-ui,sans-serif; cursor:pointer; text-align:center; box-shadow:none; }
+.nf-market-page .nf-market-action.nf-market-scan { min-height:132px; flex-direction:column; gap:14px; background:#f0f0f0; border-color:transparent; font-weight:600; }
+.nf-market-page .nf-market-action[aria-pressed="true"] { border-color:#888; }
+.nf-market-page .nf-market-action svg { flex-shrink:0; }
+.nf-market-page .nf-market-shell > .nf-order-panel > section[aria-label="Holiday gift sets"] { padding-top:65px !important; }
+@media(min-width:600px){.nf-market-page .nf-market-launcher{padding:22px;}.nf-market-page .nf-market-cart-pill{top:36px;right:max(37px,calc((100vw - 640px)/2 + 37px));}.nf-market-page .nf-market-action.nf-market-scan{min-height:150px;}.nf-market-page .nf-market-action{min-height:68px;}}
+
 /* SIMPLIFIED ON-DEMAND CART + FULL-SCREEN FULFILLMENT */
 .nf-cart-simple {
   z-index:340 !important;
@@ -15334,12 +15351,9 @@ export default function App() {
 
   /* ================= SHOP ================= */
   return (
-    <div className="nf"><style>{CSS}</style>
+    <div className={`nf ${marketMode?"nf-market-page":""}`}><style>{CSS}</style>
       {marketMode ? (
-        <header style={{background:"#fff",borderBottom:"1px solid #E7DCC9",padding:"12px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
-          <div style={{display:"flex",alignItems:"center",gap:8,color:c.darkBrown,fontWeight:800}}><Logo size={38}/> NectarFusions</div>
-          <button type="button" aria-label={`Open cart with ${marketCartCount} items`} aria-expanded={cartOpen} onClick={()=>cartOpen?setCartOpen(false):openMarketCart()} style={{position:"fixed",top:"max(14px, env(safe-area-inset-top))",right:14,zIndex:350,display:"flex",alignItems:"center",justifyContent:"center",gap:6,minWidth:66,minHeight:48,border:"1px solid #D59A09",borderRadius:28,background:"#F7C41C",color:"#30230C",boxShadow:"0 3px 12px #0002",fontWeight:850,cursor:"pointer",padding:"8px 12px"}}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg><span>{marketCartCount}</span></button>
-        </header>
+        <button type="button" aria-label={`Open cart with ${marketCartCount} items`} aria-expanded={cartOpen} onClick={()=>cartOpen?setCartOpen(false):openMarketCart()} className="nf-market-cart-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg><span>{marketCartCount}</span></button>
       ) : <>
       <Header big right={nav} />
       <GiftsHomepageFeature
@@ -15672,7 +15686,7 @@ export default function App() {
         </div>
       </section>}
 
-      <div className="nf-wrap nf-order-shell" id="order-section" style={marketMode?{paddingTop:12,paddingBottom:24,maxWidth:640}:undefined}>
+      <div className={`nf-wrap nf-order-shell ${marketMode?"nf-market-shell":""}`} id="order-section" style={marketMode?{paddingTop:12,paddingBottom:24,maxWidth:640}:undefined}>
         <div className="nf-order-panel">
           {err && <div className="err" style={{ marginBottom: 16 }}>{err}</div>}
 
@@ -15893,8 +15907,7 @@ export default function App() {
           })}
           </div>}
         </section> : <>
-          <MarketProductSearch key={marketSearchVersion} query={marketProductName} scanned={Boolean(marketScannedName)} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
-          <button type="button" className="btn" style={{width:"100%",minHeight:48,marginBottom:14,whiteSpace:"normal"}} onClick={()=>{setMarketGifts(true);setMarketGiftPanel("");setErr(null);}}>Shop Holiday Gift Sets →</button>
+          <MarketProductSearch key={marketSearchVersion} query={marketProductName} scanned={Boolean(marketScannedName)} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus} onGifts={()=>{setMarketGifts(true);setMarketGiftPanel("");setErr(null);window.scrollTo(0,0);}}/>
           {marketSearching && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled&&!marketScannedName} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
@@ -16405,7 +16418,7 @@ export default function App() {
 
         </>}
 
-        {marketMode && cartCount > 0 && <button type="button" className="btn solid" style={{width:"100%",margin:"12px 0",padding:14}} onClick={()=>{setCheckoutOpen(false);setCartOpen(true);}}>View cart · {cartCount} {cartCount===1?"item":"items"}</button>}
+        
         {!marketMode && cart.length > 0 && checkoutOpen && (
           <div
             className="nf-checkout-overlay"
