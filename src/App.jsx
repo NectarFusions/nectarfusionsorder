@@ -12204,6 +12204,9 @@ export default function App() {
   const [marketProductName, setMarketProductName] = useState("");
   const [marketBrowse, setMarketBrowse] = useState(false);
   const [marketGifts, setMarketGifts] = useState(false);
+  const marketCheckoutAttempt = useRef(null);
+  const marketCheckoutLock = useRef(false);
+  const [marketTinOptions,setMarketTinOptions]=useState({});
   const changeMarketQuery = useCallback((name) => {setMarketBrowse(false);setMarketProductName(name);},[]);
   const [marketStatus, setMarketStatus] = useState("loading");
   const [activeMarketIds, setActiveMarketIds] = useState([]);
@@ -12868,6 +12871,8 @@ export default function App() {
     typeId = pickType,
     giftOptions = null
   ) => {
+    const tin = sizeId.startsWith("gift-tin-") ? giftOptions : null;
+    if (sizeId.startsWith("gift-tin-") && (!tin?.tinAssortment || !tin?.tinContainer)) return;
     const giftWrap = GIFT_SIZE_IDS.has(sizeId) && giftOptions?.giftWrap === true;
     const boxed = giftWrap && sizeId === "gift-bear-6oz" && giftOptions?.boxed === true;
     const giftTag = giftWrap ? giftTagText(giftOptions?.giftTag) : "";
@@ -12881,6 +12886,7 @@ export default function App() {
         x.size_id === sizeId &&
         !x.pairRole &&
         x.type === typeId &&
+        (!tin || (x.tinAssortment === tin.tinAssortment && x.tinContainer === tin.tinContainer)) &&
         (!GIFT_SIZE_IDS.has(sizeId) ||
           (Boolean(x.boxed) === boxed && Boolean(x.giftWrap) === giftWrap && giftTagText(x.giftTag) === giftTag))
     );
@@ -12910,6 +12916,7 @@ export default function App() {
       type: typeId,
       qty: 1,
       ...(GIFT_SIZE_IDS.has(sizeId) ? { giftWrap, giftTag, boxed } : {}),
+      ...(tin ? {tinAssortment:tin.tinAssortment,tinContainer:tin.tinContainer} : {}),
     }];
     });
   };
@@ -13097,7 +13104,7 @@ export default function App() {
   const toShip = cat ? Math.max(0, cat.shipFreeOver - price.sub) : 0;
   const shippingZipValid = /^(48|49)\d{3}$/.test(zip.trim());
   const shipFee = cat && !shipsFree ? cat.shipFlatFee : 0;
-  const fee = method === "ship" ? shipFee
+  const fee = marketMode ? 0 : method === "ship" ? shipFee
     : method === "delivery" && zone ? (price.sub >= zone.freeOver ? 0 : zone.fee) : 0;
   const belowMin = method === "delivery" && zone && price.sub < zone.minimum;
   const hasBulkCart = cart.some((line) => BULK_SIZE_IDS.has(line.size_id));
@@ -13528,7 +13535,28 @@ export default function App() {
     scrollToOrderStep(sectionId);
   };
 
+  const startMarketCheckout = async () => {
+    if(marketCheckoutLock.current || busy || !cart.length)return;
+    if(marketStatus==="loading"){setErr("Checking market availability. Please try again in a moment.");return;}
+    if(marketStatus==="error"){setErr("Market availability could not be checked. Please refresh and try again.");return;}
+    if(activeMarkets.length>1&&!marketEntry){setErr("Choose your current market before paying.");return;}
+    if(unresolvedTypeItems.length||unavailableTypeItems.length){setErr("Please update unavailable items in your cart before paying.");return;}
+    if(!checkoutQuoteReady){setErr("Your total is still being calculated. Please try again.");return;}
+    const items=cart.map(x=>({flavor_id:x.flavor_id,size_id:x.size_id,type:x.type,qty:x.qty,...(x.boxed?{gift_box:true}:{}),...(x.pairRole?{bear_pair:x.pairRole}:{}),...(x.tinAssortment?{tin_assortment:x.tinAssortment,tin_container:x.tinContainer}:{})}));
+    const marketDateId=marketEntry?.id||null;
+    const key=JSON.stringify({items,marketDateId});
+    if(marketCheckoutAttempt.current?.key!==key)marketCheckoutAttempt.current={key,id:crypto.randomUUID()};
+    marketCheckoutLock.current=true;setBusy(true);setErr(null);setCheckoutOpen(false);
+    try{
+      const response=await fetch("/.netlify/functions/market-direct-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items,marketDateId,requestId:marketCheckoutAttempt.current.id})});
+      const data=await response.json();
+      if(data.url){window.location.assign(data.url);return;}
+      if(data.token){window.location.assign("/order/"+encodeURIComponent(data.token));return;}
+      throw new Error(data.error||"Unable to open Square. Please try again.");
+    }catch(e){setErr(e.message);setBusy(false);marketCheckoutLock.current=false;}
+  };
   const startCheckout = () => {
+    if(marketMode){void startMarketCheckout();return;}
     setContinueAttemptKey("");
     setContinueHelp("");
     setCartOpen(false);
@@ -15812,11 +15840,15 @@ export default function App() {
             const row=flavor.stock?.[sizeId+":regular"];
             const inCart=cart.filter(x=>x.flavor_id===flavor.id&&x.size_id===sizeId&&x.type==="regular").reduce((n,x)=>n+x.qty,0);
             const remaining=row?.in_stock===true&&row.on_hand!=null&&Number.isInteger(Number(row.on_hand))?Math.max(0,Number(row.on_hand)-inCart):0;
+            const isTin=sizeId.startsWith("gift-tin-");
+            const options=marketTinOptions[sizeId]||{};
+            const updateOption=(key,value)=>setMarketTinOptions(prev=>({...prev,[sizeId]:{...prev[sizeId],[key]:value}}));
             return <article key={sizeId+flavorName} style={{border:"1px solid #e4d9c8",borderRadius:12,padding:12,display:"grid",gridTemplateColumns:"86px minmax(0,1fr)",gap:12,alignItems:"center"}}>
               <img src={image} alt={title} loading="lazy" style={{width:86,height:86,objectFit:"contain",borderRadius:8}}/>
               <div style={{minWidth:0}}><strong style={{fontSize:16}}>{title}</strong><p style={{fontSize:13,margin:"4px 0"}}>{description}</p>
               <p style={{fontSize:14,margin:"6px 0"}}><b>{money(size.price)}</b> · {remaining?remaining+" available":"Sold out"}</p>
-              <button className="btn solid" type="button" disabled={!remaining} style={{width:"100%",minHeight:44,whiteSpace:"normal"}} onClick={()=>addJar(flavor,sizeId,"regular")}>{remaining?"Add to cart":"Unavailable"}</button></div>
+              {isTin&&<div style={{display:"grid",gap:6,marginBottom:8}}><label style={{fontSize:12}}>Honey assortment<select style={{width:"100%",fontSize:16}} value={options.tinAssortment||""} onChange={e=>updateOption("tinAssortment",e.target.value)}><option value="">Choose assortment</option>{["Cozy Christmas Tin","Tea Lover’s Tin","Sweet Heat Tin"].map(v=><option key={v}>{v}</option>)}</select></label><label style={{fontSize:12}}>Honey containers<select style={{width:"100%",fontSize:16}} value={options.tinContainer||""} onChange={e=>updateOption("tinContainer",e.target.value)}><option value="">Choose containers</option>{["2 oz glass hexagon jars","2 oz plastic bears"].map(v=><option key={v}>{v}</option>)}</select></label></div>}
+              <button className="btn solid" type="button" disabled={!remaining||(isTin&&(!options.tinAssortment||!options.tinContainer))} style={{width:"100%",minHeight:44,whiteSpace:"normal"}} onClick={()=>addJar(flavor,sizeId,"regular",isTin?options:null)}>{remaining?"Add to cart":"Unavailable"}</button></div>
             </article>;
           })}
           </div>
@@ -16333,7 +16365,7 @@ export default function App() {
         </>}
 
         {marketMode && cartCount > 0 && <button type="button" className="btn solid" style={{width:"100%",margin:"12px 0",padding:14}} onClick={()=>{setCheckoutOpen(false);setCartOpen(true);}}>View cart · {cartCount} {cartCount===1?"item":"items"}</button>}
-        {cart.length > 0 && checkoutOpen && (
+        {!marketMode && cart.length > 0 && checkoutOpen && (
           <div
             className="nf-checkout-overlay"
             role="dialog"
@@ -16747,7 +16779,8 @@ export default function App() {
                       <div className="nf-review-item-copy">
                         <strong>{item.pairRole ? "Raw + Cranberry Bear Bundle" : item.flavor}</strong>
                           <span>{item.pairRole ? "2 × 6 oz · $38.99" : sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}</span>
-                          {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
+                          {item.tinAssortment&&<small>{item.tinAssortment} · {item.tinContainer}</small>}
+                    {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                             <span className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · 1 dipper + 1 tag per bear"} {item.giftTag && `· Tag: “${item.giftTag}”`}</span>
                           )}
                           {!GIFT_SIZE_IDS.has(item.size_id) && !BULK_SIZE_IDS.has(item.size_id) && (
@@ -17008,7 +17041,7 @@ export default function App() {
               {cart.map((item, index) => item.pairRole === "cranberry" ? null : (
                 <div
                   className="nf-cart-item"
-                  key={giftCartVariantKey(item)}
+                  key={giftCartVariantKey(item)+":"+(item.tinAssortment||"")+":"+(item.tinContainer||"")}
                 >
                   <span
                     className="nf-cart-item-dot"
@@ -17019,6 +17052,7 @@ export default function App() {
                     <small>
                       {item.pairRole ? "2 × 6 oz · $38.99" : sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}
                     </small>
+                    {item.tinAssortment&&<small>{item.tinAssortment} · {item.tinContainer}</small>}
                     {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                       <small className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · Dipper + tag"} {item.giftTag && `· “${item.giftTag}”`}</small>
                     )}
@@ -17089,16 +17123,17 @@ export default function App() {
                   fontSize: 12,
                   lineHeight: 1.45,
                 }}>
-                  Fulfillment is added before final review. You&rsquo;ll see the exact total before Square.
+                  {marketMode?"Take your honey with you at the market. Pay securely through Square.":"Fulfillment is added before final review. You’ll see the exact total before Square."}
                 </div>
               </div>
 
+              {marketMode&&err&&<div role="alert" className="err" style={{margin:"8px 0"}}>{err}</div>}
               <button
                 className="btn solid nf-guided-order-button"
-                disabled={busy}
+                disabled={busy || (marketMode && (!checkoutQuoteReady || marketStatus==="loading"))}
                 onClick={startCheckout}
               >
-                Continue
+                {marketMode?(busy?"Opening Square…":checkoutQuoteReady?`Pay with Square · ${money(checkoutTotal)}`:"Calculating total…"):"Continue"}
               </button>
             </div>
           </div>

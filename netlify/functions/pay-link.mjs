@@ -107,9 +107,7 @@ export default async (req) => {
         ask_for_shipping_address: false,
         merchant_support_email: "info@nectar-fusions.com",
       },
-      pre_populated_data: {
-  buyer_email: o.email,
-},
+      ...(o.email ? { pre_populated_data: {buyer_email:o.email} } : {}),
       description: `NectarFusions order #${o.order_no}`,
     },
   });
