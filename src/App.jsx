@@ -83,7 +83,7 @@ const giftTagIsValid = (value) => {
   return tag.length > 0 && tag.length <= 80 && tag.split(" ").length <= 5;
 };
 const giftCartVariantKey = (item) => [
-  item.flavor_id, item.size_id, item.type,
+  item.flavor_id, item.size_id, item.type, item.marketScanned?"market-scan":"standard",
   item.pairRole || (item.boxed ? `boxed:${giftTagText(item.giftTag)}` : item.bulkFlavorName ? `bulk:${item.bulkFlavorName}` :
     item.giftWrap === true ? `gift:${giftTagText(item.giftTag)}` : "standard"),
 ].join("|");
@@ -12202,12 +12202,13 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [marketMode, setMarketMode] = useState(() => /^\/market\/?$/.test(window.location.pathname));
   const [marketProductName, setMarketProductName] = useState("");
+  const [marketScannedName,setMarketScannedName]=useState("");
   const [marketBrowse, setMarketBrowse] = useState(false);
   const [marketGifts, setMarketGifts] = useState(false);
   const marketCheckoutAttempt = useRef(null);
   const marketCheckoutLock = useRef(false);
   const [marketTinOptions,setMarketTinOptions]=useState({});
-  const changeMarketQuery = useCallback((name) => {setMarketBrowse(false);setMarketProductName(name);},[]);
+  const changeMarketQuery = useCallback((name, scanned=false) => {setMarketBrowse(false);setMarketProductName(name);setMarketScannedName(scanned?name:"");},[]);
   const [marketStatus, setMarketStatus] = useState("loading");
   const [activeMarketIds, setActiveMarketIds] = useState([]);
   const [selectedMarketId, setSelectedMarketId] = useState("");
@@ -12647,9 +12648,11 @@ export default function App() {
   }, [cat, pickSize, pickType, spunEnabled]);
   const marketNormalize = (value) => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
   const marketSearching = marketMode && !marketGifts && (marketBrowse || Boolean(marketProductName.trim()));
+  const marketScanMatches=(f)=>marketMode&&Boolean(marketScannedName)&&f?.active!==false&&marketNormalize(f?.name)===marketNormalize(marketScannedName);
+  const marketScanAllowed=(f,sizeId,type)=>marketScanMatches(f)&&["4oz","7oz","1lb"].includes(sizeId)&&["regular","spun"].includes(type)&&Boolean(f?.stock?.[`${sizeId}:${type}`]);
   const marketJarSizes = shopSizes.filter(s => ["4oz","7oz","1lb"].includes(s.id));
   const marketShelf = marketMode
-    ? (marketBrowse ? shelf : marketProductName.trim() ? shelf.filter(f=>marketNormalize(f.name).includes(marketNormalize(marketProductName))) : [])
+    ? (marketBrowse ? shelf : marketProductName.trim() ? shelf.filter(f=>marketScannedName?marketScanMatches(f):marketNormalize(f.name).includes(marketNormalize(marketProductName))) : [])
     : shelf;
   const marketFavorites = [];
   if (marketMode && cat) {
@@ -12676,6 +12679,7 @@ export default function App() {
   const browseMarketBundle = () => {
     setCartOpen(false);
     setMarketProductName("");
+    setMarketScannedName("");
     setMarketBrowse(true);
     setPickSize(B.size);
     setPickType("regular");
@@ -12871,6 +12875,7 @@ export default function App() {
     typeId = pickType,
     giftOptions = null
   ) => {
+    const scanned = giftOptions?.marketScanned===true && marketScanAllowed(f,sizeId,typeId);
     const tin = sizeId.startsWith("gift-tin-") ? giftOptions : null;
     if (sizeId.startsWith("gift-tin-") && (!tin?.tinAssortment || !tin?.tinContainer)) return;
     const giftWrap = GIFT_SIZE_IDS.has(sizeId) && giftOptions?.giftWrap === true;
@@ -12886,6 +12891,7 @@ export default function App() {
         x.size_id === sizeId &&
         !x.pairRole &&
         x.type === typeId &&
+        Boolean(x.marketScanned)===Boolean(scanned) &&
         (!tin || (x.tinAssortment === tin.tinAssortment && x.tinContainer === tin.tinContainer)) &&
         (!GIFT_SIZE_IDS.has(sizeId) ||
           (Boolean(x.boxed) === boxed && Boolean(x.giftWrap) === giftWrap && giftTagText(x.giftTag) === giftTag))
@@ -12900,7 +12906,8 @@ export default function App() {
       x.flavor_id === f.id && x.size_id === sizeId && x.type === typeId
     ).reduce((sum, x) => sum + x.qty, 0);
 
-    if (limit !== null && skuQty >= limit) return cc;
+    if (!scanned && limit !== null && skuQty >= limit) return cc;
+    if (scanned && i>=0 && cc[i].qty>=99) return cc;
 
     if (i > -1) {
       const n = [...cc];
@@ -12917,6 +12924,7 @@ export default function App() {
       qty: 1,
       ...(GIFT_SIZE_IDS.has(sizeId) ? { giftWrap, giftTag, boxed } : {}),
       ...(tin ? {tinAssortment:tin.tinAssortment,tinContainer:tin.tinContainer} : {}),
+      ...(scanned?{marketScanned:true}:{}),
     }];
     });
   };
@@ -13076,7 +13084,7 @@ export default function App() {
           x.flavor_id === item.flavor_id && x.size_id === item.size_id && x.type === item.type
         ).reduce((sum, x) => sum + x.qty, 0);
 
-        if (d > 0 && limit !== null && totalForSku + d > limit) return cc;
+        if (d > 0 && ((!item.marketScanned && limit !== null && totalForSku + d > limit)||(item.marketScanned&&nextQty>99))) return cc;
 
       return cc
         .map((x, j) => j === i ? { ...x, qty: nextQty } : x)
@@ -13348,6 +13356,7 @@ export default function App() {
   const unavailableTypeItems = cart.filter((item) => {
     if (item.type === "undecided") return false;
     const flavor = cat.flavors.find((f) => f.id === item.flavor_id);
+    if(marketMode&&item.marketScanned)return !flavor||flavor.active===false||!["4oz","7oz","1lb"].includes(item.size_id)||!["regular","spun"].includes(item.type)||!flavor.stock?.[`${item.size_id}:${item.type}`];
     const limit = inventoryLimit(item.flavor_id, item.size_id, item.type);
     const totalForSku = cart.filter((x) =>
       x.flavor_id === item.flavor_id && x.size_id === item.size_id && x.type === item.type
@@ -13542,7 +13551,7 @@ export default function App() {
     if(activeMarkets.length>1&&!marketEntry){setErr("Choose your current market before paying.");return;}
     if(unresolvedTypeItems.length||unavailableTypeItems.length){setErr("Please update unavailable items in your cart before paying.");return;}
     if(!checkoutQuoteReady){setErr("Your total is still being calculated. Please try again.");return;}
-    const items=cart.map(x=>({flavor_id:x.flavor_id,size_id:x.size_id,type:x.type,qty:x.qty,...(x.boxed?{gift_box:true}:{}),...(x.pairRole?{bear_pair:x.pairRole}:{}),...(x.tinAssortment?{tin_assortment:x.tinAssortment,tin_container:x.tinContainer}:{})}));
+    const items=cart.map(x=>({flavor_id:x.flavor_id,size_id:x.size_id,type:x.type,qty:x.qty,...(x.boxed?{gift_box:true}:{}),...(x.pairRole?{bear_pair:x.pairRole}:{}),...(x.tinAssortment?{tin_assortment:x.tinAssortment,tin_container:x.tinContainer}:{}),...(x.marketScanned?{market_scanned:true}:{})}));
     const marketDateId=marketEntry?.id||null;
     const key=JSON.stringify({items,marketDateId});
     if(marketCheckoutAttempt.current?.key!==key)marketCheckoutAttempt.current={key,id:crypto.randomUUID()};
@@ -15853,10 +15862,10 @@ export default function App() {
           })}
           </div>
         </section> : <>
-          <MarketProductSearch query={marketProductName} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
+          <MarketProductSearch query={marketProductName} scanned={Boolean(marketScannedName)} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
           <button type="button" className="btn" style={{width:"100%",minHeight:48,marginBottom:14,whiteSpace:"normal"}} onClick={()=>setMarketGifts(true)}>Shop Holiday Gift Sets →</button>
           {marketSearching && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
-            {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
+            {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled&&!marketScannedName} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
         </>)}
         {(!marketMode || (marketSearching && marketShelf.length>0)) && <div className={`nf-sticky-size-switcher ${marketMode?"nf-market-size-switcher":""}`} >
@@ -16239,15 +16248,16 @@ export default function App() {
         ) : (
           <div className="nf-pick-grid">
             {marketShelf.map((f) => {
+              const scanned=marketScanAllowed(f,pickSize,pickType);
               const cartIndex = cart.findIndex(
-                (x) => x.flavor_id === f.id && x.size_id === pickSize && x.type === pickType
+                (x) => x.flavor_id === f.id && x.size_id === pickSize && x.type === pickType && Boolean(x.marketScanned)===Boolean(scanned)
               );
               const inCart = cartIndex > -1 ? cart[cartIndex] : null;
-              const limit = inventoryLimit(f.id, pickSize, pickType);
+              const limit = scanned ? 99 : inventoryLimit(f.id, pickSize, pickType);
               const quantityInCart = inCart?.qty ?? 0;
               const remainingForCard = limit === null ? null : Math.max(0, limit - quantityInCart);
-              const lowStock = remainingForCard !== null && remainingForCard > 0 && remainingForCard <= 5;
-              const stockAvailable = flavorAvailableForType(f, pickSize, pickType);
+              const lowStock = !scanned && remainingForCard !== null && remainingForCard > 0 && remainingForCard <= 5;
+              const stockAvailable = scanned || flavorAvailableForType(f, pickSize, pickType);
               const canAdd = stockAvailable && (limit === null || quantityInCart < limit);
               const image = flavorImage(f);
               const best = cat.bestSeller === f.name;
@@ -16311,7 +16321,7 @@ export default function App() {
                       </div>
                     )}
                     <div className="nf-pick-stock">
-                      {limit === null
+                      {scanned ? "Available at market · scanned product" : limit === null
                         ? `${sizeOf(pickSize).label} · ${typeName(pickType)}`
                         : pickType === "undecided"
                           ? `${sizeOf(pickSize).label} · choose texture in review`
@@ -16323,7 +16333,7 @@ export default function App() {
                       <button
                         className="nf-pick-add"
                         disabled={!canAdd}
-                        onClick={() => canAdd && addJar(f)}
+                        onClick={() => canAdd && addJar(f,pickSize,pickType,scanned?{marketScanned:true}:null)}
                       >
                         {canAdd ? "Add +" : "Unavailable"}
                       </button>

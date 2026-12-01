@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserQRCodeReader } from "@zxing/browser";
 
-export function MarketProductSearch({ query, onQuery, markets, selected, onSelect, status }) {
-  const [mode, setMode] = useState(query ? "search" : "");
+export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status }) {
+  const [mode, setMode] = useState(query ? (scanned?"result":"search") : "");
   const [message, setMessage] = useState("");
   const video = useRef(null);
   const input = useRef(null);
@@ -26,9 +26,9 @@ export function MarketProductSearch({ query, onQuery, markets, selected, onSelec
       active = false;
       ctrl.stop();
       stopTracks();
-      onQuery(name);
-      setMode("search");
-      setMessage("Choose your jar size below.");
+      onQuery(name,true);
+      setMode("result");
+      setMessage("Select the size and texture of the honey you have in hand.");
     }).then(c => { controls = c; if (!active) { c.stop(); stopTracks(); } }).catch(() => {
       if (active) { setMode("search"); setMessage("Camera unavailable. Search by product name instead."); }
     });
@@ -42,11 +42,12 @@ export function MarketProductSearch({ query, onQuery, markets, selected, onSelec
       <button className={`btn ${mode==="scan"?"solid":""}`} type="button" aria-pressed={mode==="scan"} style={actionStyle} onClick={()=>{if(mode==="scan"){back();return;}onQuery("");setMessage("");setMode("scan");}}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18"/></svg>Scan
       </button>
-      <button className={`btn ${mode==="search"?"solid":""}`} type="button" aria-pressed={mode==="search"} style={actionStyle} onClick={()=>{setMessage("");setMode("search");requestAnimationFrame(()=>input.current?.focus());}}>
+      <button className={`btn ${mode==="search"?"solid":""}`} type="button" aria-pressed={mode==="search"} style={actionStyle} onClick={()=>{setMessage("");onQuery(query);setMode("search");requestAnimationFrame(()=>input.current?.focus());}}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>Search
       </button>
     </div>
     {mode==="scan" && <><video ref={video} autoPlay muted playsInline style={{width:"100%",maxHeight:230,marginTop:12,borderRadius:10}}/><p style={{fontSize:13}}>Point your camera at the product QR label.</p></>}
+    {mode==="result"&&<p style={{fontSize:14,margin:"12px 0 0"}}><strong>Scanned:</strong> {query}</p>}
     {mode==="search" && <div style={{marginTop:12}}>
       <label htmlFor="nf-market-product-name" style={{fontSize:13,fontWeight:700}}>Product name</label>
       <input ref={input} id="nf-market-product-name" type="search" value={query} onChange={e=>{onQuery(e.target.value);setMessage("");}} placeholder="Search honey flavors..." style={{width:"100%",boxSizing:"border-box",padding:12,fontSize:16,border:"1px solid #D7C8B4",borderRadius:9,marginTop:6}}/>
