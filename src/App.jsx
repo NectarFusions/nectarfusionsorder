@@ -17,6 +17,7 @@ import MarketConfirmationPage from "./pages/MarketConfirmationPage";
 import ReviewsPage, { HONEY_HIVE_URL, ReviewHomeCard, MarketBeeRating } from "./pages/ReviewsPage";
 import AdminReviewsPanel from "./pages/AdminReviewsPanel";
 import AdminFlavorRequestsPanel from "./pages/AdminFlavorRequestsPanel";
+import AdminLotTracking from "./pages/AdminLotTracking";
 import AdminShippingLabels from "./pages/AdminShippingLabels";
 import AdminNewsletterStudio from "./pages/AdminNewsletterStudio";
 import AdminCustomerAccounts from "./pages/AdminCustomerAccounts"; // nf-my-accounts-v11
@@ -19467,6 +19468,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
       description: "Keep products, stock, and flavor requests organized.",
       items: [
         ["inventory", "Flavors & Inventory"],
+        ["lotTracking", "Lot Tracking"],
         ["flavorRequests", "Flavor Requests"],
       ],
     },
@@ -19731,6 +19733,8 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
         {adminTab === "reviews" && (
           <AdminReviewsPanel flavors={cat.flavors ?? []} />
         )}
+
+        {adminTab === "lotTracking" && <AdminLotTracking readOnly={fulfillmentPreviewReadOnly} />}
 
         {adminTab === "flavorRequests" && (
           <AdminFlavorRequestsPanel />
