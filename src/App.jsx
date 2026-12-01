@@ -12231,11 +12231,42 @@ export default function App() {
   const [marketBearScan,setMarketBearScan]=useState("");
   const [marketBearScanMode,setMarketBearScanMode]=useState(false);
   const [marketSearchVersion,setMarketSearchVersion]=useState(0);
-  const handleBearScan=useCallback((name,scanned=false,lot=null)=>{if(!scanned)return;setMarketBearLot(lot);if(lot){if(!["gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)){setMarketBearLot(null);setErr("This lot is not a gift bear. Select a gift bear or scan its label.");setMarketBearScanMode(false);return;}setMarketBearScan(lot.flavorName.trim().toLowerCase());setMarketBearFlavor(lot.flavorName.trim().toLowerCase());setMarketBearSize(lot.sizeId);setMarketBearScanMode(false);setErr(null);return;}const normalized=name.trim().toLowerCase();const flavor=normalized==="original"||normalized==="raw michigan honey"||normalized==="raw honey"||normalized==="6 oz raw honey bear"||normalized==="13 oz raw honey bear"?"original":normalized==="wild cranberry"||normalized==="cranberry"||normalized==="cranberry infused honey"||normalized==="6 oz cranberry honey bear"?"wild cranberry":"";setMarketBearScan(flavor);setMarketBearFlavor(flavor);if(flavor==="wild cranberry")setMarketBearSize("gift-bear-6oz");else if(normalized.startsWith("13 oz"))setMarketBearSize("gift-bear-13oz");else if(normalized.startsWith("6 oz"))setMarketBearSize("gift-bear-6oz");setMarketBearScanMode(false);if(!flavor)setErr("This label is not a recognized gift bear. Please select the size and flavor.");else setErr(null);},[]);
+  const [marketAddedToast,setMarketAddedToast]=useState(null);
   const marketCheckoutAttempt = useRef(null);
   const marketCheckoutLock = useRef(false);
   const [marketTinOptions,setMarketTinOptions]=useState({});
-  const changeMarketQuery = useCallback((name, scanned=false,lot=null) => {setMarketBrowse(false);setMarketScannedLot(lot);setMarketProductName(name);setMarketScannedName(scanned?name:"");if(lot){if(["gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)){setMarketGifts(true);setMarketGiftPanel("bears");setMarketBearLot(lot);setMarketBearScan(lot.flavorName.trim().toLowerCase());setMarketBearFlavor(lot.flavorName.trim().toLowerCase());setMarketBearSize(lot.sizeId);setMarketScannedLot(null);setMarketProductName("");setMarketScannedName("");}else{setPickSize(lot.sizeId);setPickType(lot.texture);}}},[]);
+  useEffect(()=>{
+    if(!marketAddedToast)return;
+    const timeout=window.setTimeout(()=>setMarketAddedToast(null),2200);
+    return ()=>window.clearTimeout(timeout);
+  },[marketAddedToast]);
+  const addScannedLot=useCallback((lot,bearsOnly=false)=>{
+    if(!lot?.id||!lot?.code||busy)throw Error("Please finish your current action and try scanning again.");
+    const bear=["gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId);
+    if(bearsOnly&&!bear)throw Error("This is not a gift bear barcode. Scan the correct gift or return to Scan & Shop.");
+    const f=cat?.flavors?.find(x=>x.id===lot.flavorId&&x.active!==false);
+    const size=cat?.sizes?.find(x=>x.id===lot.sizeId);
+    if(!f||!size||!["4oz","7oz","1lb","gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)||!["regular","spun"].includes(lot.texture)||!f.stock?.[`${lot.sizeId}:${lot.texture}`])throw Error("This scanned product is not configured for market shopping.");
+    if(bear&&(lot.texture!=="regular"||!isAllowedGiftFlavor(lot.sizeId,f.name)))throw Error("This lot does not match a gift bear option.");
+    const match=x=>x.marketLotId===lot.id&&x.flavor_id===f.id&&x.size_id===lot.sizeId&&x.type===lot.texture&&!x.pairRole;
+    if((cart.find(match)?.qty||0)>=99)throw Error("You have reached the maximum quantity for this lot.");
+    const boxed=lot.sizeId==="gift-bear-6oz";
+    const line={flavor_id:f.id,flavor:f.name,hex:f.hex,size_id:lot.sizeId,type:lot.texture,qty:1,marketScanned:true,marketLotId:lot.id,marketLotCode:lot.code,...(boxed?{boxed:true,giftWrap:true,giftTag:""}:{}),...(lot.sizeId==="gift-bear-13oz"?{marketBearGift:true}:{})};
+    setCart(current=>{
+      const index=current.findIndex(match);
+      if(index<0)return [...current,line];
+      if(current[index].qty>=99)return current;
+      return current.map((x,i)=>i===index?{...x,qty:x.qty+1}:x);
+    });
+    setMarketScannedLot(null);setMarketBearLot(null);setMarketGifts(false);setMarketGiftPanel("");setMarketBearSize("");setMarketBearFlavor("");setMarketBearScan("");setMarketBearScanMode(false);setMarketBrowse(false);setMarketProductName("");setMarketScannedName("");setMarketSearchVersion(v=>v+1);setCartOpen(false);setCheckoutOpen(false);setErr(null);
+    setMarketAddedToast({name:f.name,detail:bear?(boxed?"6 oz Gift Set":"13 oz Gift Set"):size.label});
+    window.scrollTo(0,0);
+  },[cat,cart,busy]);
+  const handleBearScan=useCallback((_name,scanned=false,lot=null)=>{if(scanned)addScannedLot(lot,true);},[addScannedLot]);
+  const changeMarketQuery=useCallback((name,scanned=false,lot=null)=>{
+    if(scanned){addScannedLot(lot);return;}
+    setMarketBrowse(false);setMarketScannedLot(null);setMarketProductName(name);setMarketScannedName("");
+  },[addScannedLot]);
   const [marketStatus, setMarketStatus] = useState("loading");
   const [activeMarketIds, setActiveMarketIds] = useState([]);
   const [selectedMarketId, setSelectedMarketId] = useState("");
@@ -15358,6 +15389,7 @@ export default function App() {
   /* ================= SHOP ================= */
   return (
     <div className={`nf ${marketMode?"nf-market-page":""}`}><style>{CSS}</style>
+      {marketMode&&marketAddedToast&&<div role="status" aria-live="polite" style={{position:"fixed",top:"calc(88px + env(safe-area-inset-top, 0px))",left:"50%",transform:"translateX(-50%)",zIndex:360,width:"max-content",maxWidth:"calc(100vw - 32px)",boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,padding:"11px 16px",borderRadius:12,background:"#191919",color:"#fff",boxShadow:"0 4px 16px #0003",pointerEvents:"none",fontFamily:"system-ui,sans-serif"}}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#a8e1b2" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><div><strong style={{display:"block",fontSize:14}}>Item added to cart</strong><span style={{fontSize:12}}>{marketAddedToast.name} · {marketAddedToast.detail}</span></div></div>}
       {marketMode ? (
         <button type="button" aria-label={`Open cart with ${marketCartCount} items`} aria-expanded={cartOpen} onClick={()=>cartOpen?setCartOpen(false):openMarketCart()} className="nf-market-cart-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg><span>{marketCartCount}</span></button>
       ) : <>

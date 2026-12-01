@@ -9,6 +9,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
   const input = useRef(null);
   const photo = useRef(null);
   const generation = useRef(0);
+  const onQueryRef=useRef(onQuery);
+  useEffect(()=>{onQueryRef.current=onQuery;},[onQuery]);
   const [cameras,setCameras]=useState([]);
   const [cameraId,setCameraId]=useState("");
   const [torchAvailable,setTorchAvailable]=useState(false);
@@ -24,7 +26,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     const response=await fetch("/.netlify/functions/market-lot-lookup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
     const data=await response.json();
     if(!valid())return;
-    if(response.ok&&data.lot){onQuery(data.lot.flavorName,true,data.lot);setMode("result");setMessage("Matched lot "+data.lot.code+".");return;}
+    if(response.ok&&data.lot){onQueryRef.current(data.lot.flavorName,true,data.lot);if(valid()){setMode("");setMessage("");}return;}
     throw Error(data.error||"This lot cannot be purchased. Ask a team member for help.");
   }
   async function focusCamera(track){
@@ -73,7 +75,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       }
     })();
     return ()=>{disposed=true;generation.current++;stop();};
-  },[mode,cameraId,onQuery]);
+  },[mode,cameraId]);
   const switchCamera=()=>{
     const current=trackRef.current?.getSettings?.()?.deviceId||cameraId;
     const index=cameras.findIndex(d=>d.deviceId===current);
