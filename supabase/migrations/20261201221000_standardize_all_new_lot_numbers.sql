@@ -79,7 +79,7 @@ begin
  end if;
  perform public.nfos_record_inventory_movement(p_item_id,p_quantity,null,v_loc,case when p_existing then 'adjustment_add' else 'production_output' end,v_lot.id,'quick_lot',v_lot.id::text,null,p_notes,now(),'admin_quick_lot');
  return v_lot;
-end; $function$
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.nfos_receive_item(p_item_id uuid, p_location_id uuid, p_quantity numeric, p_lot_code text DEFAULT NULL::text, p_supplier_id uuid DEFAULT NULL::uuid, p_supplier_lot_code text DEFAULT NULL::text, p_total_cost numeric DEFAULT NULL::numeric, p_received_at timestamp with time zone DEFAULT now(), p_notes text DEFAULT NULL::text)
  RETURNS jsonb
@@ -171,7 +171,7 @@ begin
     'lot_code', v_lot_code
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.nfos_complete_batch(p_batch_id uuid, p_inputs jsonb, p_outputs jsonb, p_actual_bulk_yield numeric DEFAULT NULL::numeric, p_yield_unit text DEFAULT NULL::text, p_include_packaging_bom boolean DEFAULT true, p_notes text DEFAULT NULL::text)
  RETURNS jsonb
@@ -584,5 +584,5 @@ begin
     'outputs_recorded',v_output_count
   );
 end;
-$function$
+$function$;
 
