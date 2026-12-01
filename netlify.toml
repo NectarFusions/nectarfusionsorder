@@ -36,3 +36,13 @@
   for = "/club/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/market"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/market/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
