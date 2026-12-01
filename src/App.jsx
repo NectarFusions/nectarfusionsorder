@@ -14,7 +14,7 @@ import AdminPartnerEvents from "./pages/AdminPartnerEvents";
 import AdminPartnerResources from "./pages/AdminPartnerResources";
 import AdminPartnerCommerce from "./pages/AdminPartnerCommerce";
 import MarketConfirmationPage from "./pages/MarketConfirmationPage";
-import ReviewsPage, { HONEY_HIVE_URL, ReviewHomeCard } from "./pages/ReviewsPage";
+import ReviewsPage, { HONEY_HIVE_URL, ReviewHomeCard, MarketBeeRating } from "./pages/ReviewsPage";
 import AdminReviewsPanel from "./pages/AdminReviewsPanel";
 import AdminFlavorRequestsPanel from "./pages/AdminFlavorRequestsPanel";
 import AdminShippingLabels from "./pages/AdminShippingLabels";
@@ -11016,6 +11016,7 @@ html {
 
 /* STICKY JAR SIZE SWITCHER */
 
+.nf-sticky-size-switcher.nf-market-size-switcher { position:static !important; top:auto !important; z-index:auto !important; box-shadow:none !important; backdrop-filter:none !important; margin:8px 0 12px !important; }
 .nf-sticky-size-switcher {
   position:sticky !important;
   top:82px !important;
@@ -12202,6 +12203,7 @@ export default function App() {
   const [marketMode, setMarketMode] = useState(() => /^\/market\/?$/.test(window.location.pathname));
   const [marketProductName, setMarketProductName] = useState("");
   const [marketBrowse, setMarketBrowse] = useState(false);
+  const [marketGifts, setMarketGifts] = useState(false);
   const changeMarketQuery = useCallback((name) => {setMarketBrowse(false);setMarketProductName(name);},[]);
   const [marketStatus, setMarketStatus] = useState("loading");
   const [activeMarketIds, setActiveMarketIds] = useState([]);
@@ -12641,7 +12643,8 @@ export default function App() {
     return [...orderedAvailable, ...unavailable];
   }, [cat, pickSize, pickType, spunEnabled]);
   const marketNormalize = (value) => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-  const marketSearching = marketMode && (marketBrowse || Boolean(marketProductName.trim()));
+  const marketSearching = marketMode && !marketGifts && (marketBrowse || Boolean(marketProductName.trim()));
+  const marketJarSizes = shopSizes.filter(s => ["4oz","7oz","1lb"].includes(s.id));
   const marketShelf = marketMode
     ? (marketBrowse ? shelf : marketProductName.trim() ? shelf.filter(f=>marketNormalize(f.name).includes(marketNormalize(marketProductName))) : [])
     : shelf;
@@ -15790,16 +15793,41 @@ export default function App() {
         </section>
         </>}
 
-        {marketMode && <>
+        {marketMode && (marketGifts ? <section className="card" aria-label="Holiday gift sets" style={{padding:16,marginBottom:16}}>
+          <button type="button" className="btn ghost" style={{minHeight:44,marginBottom:12}} onClick={()=>setMarketGifts(false)}>← Back to Scan &amp; Shop</button>
+          <h1 style={{fontSize:24,margin:"0 0 6px"}}>Holiday Gift Sets</h1>
+          <p style={{fontSize:14,margin:"0 0 16px"}}>Choose a gift to add to your order.</p>
+          <div style={{display:"grid",gap:12}}>
+          {[
+            ["gift-tin-red-tartan","original","Red Tartan Gift Tin","/images/gifts/tin-red-tartan.webp","Holiday honey assortment with wooden dipper"],
+            ["gift-tin-winter-holly","original","Winter Holly Gift Tin","/images/gifts/tin-holly-christmas.webp","Holiday honey assortment with wooden dipper"],
+            ["gift-tin-candy-cane-green","original","Candy Cane Green Gift Tin","/images/gifts/tin-candy-cane.webp","Holiday honey assortment with wooden dipper"],
+            ["gift-bear-6oz","original","6 oz Raw Honey Bear","/images/gifts/honey-bear-6oz-raw.jpg","Raw Michigan honey in a glass bear"],
+            ["gift-bear-6oz","wild cranberry","6 oz Cranberry Honey Bear","/images/gifts/honey-bear-6oz-cranberry.jpg","Cranberry infused honey in a glass bear"],
+            ["gift-bear-13oz","original","13 oz Raw Honey Bear","/images/gifts/honey-bear-13oz.jpg","Raw Michigan honey in a glass bear"]
+          ].map(([sizeId,flavorName,title,image,description])=>{
+            const size=cat.sizes.find(s=>s.id===sizeId);
+            const flavor=cat.flavors.find(f=>f.active!==false && f.name.trim().toLowerCase()===flavorName);
+            if(!size||!flavor)return null;
+            const row=flavor.stock?.[sizeId+":regular"];
+            const inCart=cart.filter(x=>x.flavor_id===flavor.id&&x.size_id===sizeId&&x.type==="regular").reduce((n,x)=>n+x.qty,0);
+            const remaining=row?.in_stock===true&&row.on_hand!=null&&Number.isInteger(Number(row.on_hand))?Math.max(0,Number(row.on_hand)-inCart):0;
+            return <article key={sizeId+flavorName} style={{border:"1px solid #e4d9c8",borderRadius:12,padding:12,display:"grid",gridTemplateColumns:"86px minmax(0,1fr)",gap:12,alignItems:"center"}}>
+              <img src={image} alt={title} loading="lazy" style={{width:86,height:86,objectFit:"contain",borderRadius:8}}/>
+              <div style={{minWidth:0}}><strong style={{fontSize:16}}>{title}</strong><p style={{fontSize:13,margin:"4px 0"}}>{description}</p>
+              <p style={{fontSize:14,margin:"6px 0"}}><b>{money(size.price)}</b> · {remaining?remaining+" available":"Sold out"}</p>
+              <button className="btn solid" type="button" disabled={!remaining} style={{width:"100%",minHeight:44,whiteSpace:"normal"}} onClick={()=>addJar(flavor,sizeId,"regular")}>{remaining?"Add to cart":"Unavailable"}</button></div>
+            </article>;
+          })}
+          </div>
+        </section> : <>
           <MarketProductSearch query={marketProductName} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
-          <MarketBundle bundle={B} size={cat.sizes.find(size=>size.id===B.size)} jars={price.jars} saved={price.saved} onBrowse={browseMarketBundle}/>
-          {!marketSearching && <MarketFavorites favorites={marketFavorites} onChoose={chooseMarketFavorite}/>}
-          {marketBrowse && <button type="button" className="btn ghost" onClick={()=>setMarketBrowse(false)} style={{marginBottom:12}}>Back to Scan &amp; Shop</button>}
+          <button type="button" className="btn" style={{width:"100%",minHeight:48,marginBottom:14,whiteSpace:"normal"}} onClick={()=>setMarketGifts(true)}>Shop Holiday Gift Sets →</button>
           {marketSearching && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
-        </>}
-        {(!marketMode || (marketSearching && marketShelf.length>0)) && <div className="nf-sticky-size-switcher" style={marketMode?{position:"static"}:undefined}>
+        </>)}
+        {(!marketMode || (marketSearching && marketShelf.length>0)) && <div className={`nf-sticky-size-switcher ${marketMode?"nf-market-size-switcher":""}`} >
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
               <span>Jar Size</span>
@@ -15811,7 +15839,7 @@ export default function App() {
               role="group"
               aria-label="Choose jar size"
             >
-              {shopSizes.map((s) => (
+              {(marketMode ? marketJarSizes : shopSizes).map((s) => (
                 <button
                   key={s.id}
                   type="button"
@@ -16607,14 +16635,7 @@ export default function App() {
 
         </div>
 
-        {marketMode ? <section className="card" aria-label="Reviews" style={{padding:18,marginTop:16}}>
-          <h2 style={{fontSize:22,margin:"0 0 8px"}}>Reviews</h2>
-          <p style={{margin:"0 0 14px"}}>Tell us what you think of your honey.</p>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-            <a className="btn" href="/reviews" target="_blank" rel="noopener noreferrer">Read reviews</a>
-            <a className="btn solid" href="/reviews#nf-leave-review" target="_blank" rel="noopener noreferrer">Leave a review</a>
-          </div>
-        </section> : <>
+        {marketMode ? (!marketGifts && <MarketBeeRating />) : <>
         <ReviewHomeCard
           onRead={() => setView("reviews")}
           onLeave={() => {

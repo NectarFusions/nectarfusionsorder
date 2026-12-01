@@ -62,14 +62,15 @@ export default async (req) => {
     const email = text(form.get("email")).toLowerCase();
     const productText = text(form.get("productText"));
     const title = text(form.get("title"));
-    const body = text(form.get("body"));
+    const quickNamedRating = form.get("quickNamedRating") === "true";
+    const body = text(form.get("body")) || (quickNamedRating ? "Bee rating only." : "");
     const flavorId = text(form.get("flavorId"));
     const rating = Number.parseInt(form.get("rating"), 10);
     const image = form.get("image");
 
     if (!displayName) return bad("Your name is required.");
     if (displayName.length > 120) return bad("Please shorten the name shown with your review.");
-    if (!email || !EMAIL_RE.test(email) || email.length > 320) {
+    if ((!quickNamedRating && !email) || (email && (!EMAIL_RE.test(email) || email.length > 320))) {
       return bad("Enter a valid email address.");
     }
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
@@ -95,7 +96,7 @@ export default async (req) => {
       const { error } = await supa.from("reviews").insert({
         id,
         display_name: displayName,
-        email,
+        email: email || null,
         rating,
         title: title || null,
         body,

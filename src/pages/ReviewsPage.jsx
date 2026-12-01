@@ -406,7 +406,91 @@ const publicReview = async () => {
   return Array.isArray(data.reviews) ? data.reviews : [];
 };
 
+
+const getBeeSummary = async () => {
+  const response = await fetch("/.netlify/functions/quick-bee-rating", { cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Ratings unavailable.");
+  return data.summary;
+};
+function useBeeSummary() {
+  const [summary,setSummary]=useState(null);
+  useEffect(()=>{let active=true;getBeeSummary().then(s=>{if(active)setSummary(s);}).catch(()=>{});return()=>{active=false;};},[]);
+  return [summary,setSummary];
+}
+
+export function MarketBeeRating() {
+  const [summary,setSummary]=useBeeSummary();
+  const [rating,setRating]=useState(0);
+  const [details,setDetails]=useState(false);
+  const [name,setName]=useState("");
+  const [email,setEmail]=useState("");
+  const [comment,setComment]=useState("");
+  const [website,setWebsite]=useState("");
+  const [startedAt]=useState(()=>Date.now());
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [error,setError]=useState("");
+  const [done,setDone]=useState(false);
+  // A random daily browser key is used only for anonymous duplicate protection.
+  // No name, email, IP address, written comment or device fingerprint is collected in the rating table.
+  const [requestId]=useState(()=>{
+    const key="nf-quick-rating-"+new Date().toISOString().slice(0,10);
+    try { const previous=localStorage.getItem(key); if(previous)return previous; const id=crypto.randomUUID(); localStorage.setItem(key,id); return id; }
+    catch { return crypto.randomUUID(); }
+  });
+  const send=async(event)=>{
+    event.preventDefault(); if(!rating||busy||done)return;
+    setBusy(true);setError("");
+    try{
+      let response;
+      if(details){
+        const body=new FormData();
+        body.append("displayName",name.trim());
+        body.append("email",email.trim());
+        body.append("body",comment.trim());
+        body.append("rating",String(rating));
+        body.append("quickNamedRating","true");
+        body.append("website",website);
+        body.append("formStartedAt",String(startedAt));
+        response=await fetch("/.netlify/functions/review-submit",{method:"POST",body});
+      }else{
+        response=await fetch("/.netlify/functions/quick-bee-rating",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rating,id:requestId,website,startedAt})});
+      }
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||"Unable to submit your rating.");
+      if(data.summary)setSummary(data.summary);
+      setDone(true);
+      setMessage(details?"Thank you! Your rating was submitted for review.":data.duplicate?"Your rating for today has already been counted. Thank you!":"Thank you! Your anonymous rating has been counted.");
+    }catch(err){setError(err.message);}finally{setBusy(false);}
+  };
+  const inputStyle={display:"block",width:"100%",boxSizing:"border-box",border:"1px solid #d7c8b4",borderRadius:8,padding:11,fontSize:16,marginTop:4};
+  return <section className="card" aria-label="Bee ratings" style={{padding:16,marginTop:16}}>
+    <style>{REVIEW_CSS}</style>
+    <h2 style={{fontSize:22,margin:"0 0 4px"}}>Rate your honey</h2>
+    {summary&&summary.count>0&&<p style={{fontSize:13,margin:"0 0 8px"}}><b>{summary.average.toFixed(1)} / 5 bees</b> · {summary.count} rating{summary.count===1?"":"s"}</p>}
+    {done?<p role="status" style={{margin:"12px 0",fontWeight:700}}>{message}</p>:<form onSubmit={send}>
+      <p style={{fontSize:14,margin:"8px 0"}}>How was your NectarFusions experience?</p>
+      <BeeRating value={rating} interactive onChange={setRating}/>
+      <p aria-live="polite" style={{fontSize:13,margin:"8px 0"}}>{rating?rating+" out of 5 bees selected":"Tap a bee to rate"}</p>
+      <label style={{display:"flex",alignItems:"center",gap:8,fontSize:14,margin:"12px 0"}}><input type="checkbox" checked={details} onChange={e=>setDetails(e.target.checked)}/> Add my name or a comment (optional)</label>
+      {details&&<div style={{display:"grid",gap:10,marginBottom:12}}>
+        <label style={{fontSize:13}}>Name shown with rating<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)} autoComplete="name" style={inputStyle}/></label>
+        <label style={{fontSize:13}}>Email (optional, private)<input type="email" maxLength={320} value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" style={inputStyle}/></label>
+        <label style={{fontSize:13}}>Comment (optional)<textarea maxLength={2000} value={comment} onChange={e=>setComment(e.target.value)} rows={3} style={inputStyle}/></label>
+        <p style={{fontSize:12,margin:0}}>Named ratings and comments are reviewed before being published.</p>
+      </div>}
+      <div aria-hidden="true" style={{position:"absolute",left:"-10000px"}}><input tabIndex={-1} autoComplete="off" value={website} onChange={e=>setWebsite(e.target.value)}/></div>
+      {!details&&<p style={{fontSize:12,margin:"0 0 10px"}}>No personal details needed. Only the overall rating total is updated.</p>}
+      {error&&<p role="alert" style={{fontSize:13,color:"#a12626"}}>{error}</p>}
+      <button type="submit" className="btn solid" disabled={!rating||busy} style={{width:"100%",minHeight:46,whiteSpace:"normal"}}>{busy?"Submitting…":details?"Submit rating with details":"Submit anonymous rating"}</button>
+    </form>}
+    <a href="/reviews" target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center",marginTop:14,fontSize:14}}>Read customer reviews</a>
+  </section>;
+}
+
 export function ReviewHomeCard({ onRead, onLeave }) {
+  const [beeSummary]=useBeeSummary();
   const [photoReviews, setPhotoReviews] = useState([]);
 
   useEffect(() => {
@@ -431,6 +515,7 @@ export function ReviewHomeCard({ onRead, onLeave }) {
       <style>{HOME_CARD_CSS}</style>
       <div className="nf-modern-kicker">Real people. Real honey.</div>
       <h2>THE HIVE IS BUZZING</h2>
+      {beeSummary && beeSummary.count>0 && <p style={{fontWeight:800}}>{beeSummary.average.toFixed(1)} / 5 bees · {beeSummary.count} rating{beeSummary.count===1?"":"s"}</p>}
       <p>
         See what people are saying about NectarFusions, leave your own bee rating,
         or swap recipes and honey ideas with the Honey Hive community.
@@ -480,6 +565,7 @@ export function ReviewHomeCard({ onRead, onLeave }) {
 
 export default function ReviewsPage({ Header, onBack, styles, flavors = [], onShopFlavor }) {
   const [reviews, setReviews] = useState([]);
+  const [beeSummary]=useBeeSummary();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [rating, setRating] = useState(0);
@@ -646,7 +732,9 @@ export default function ReviewsPage({ Header, onBack, styles, flavors = [], onSh
           </p>
 
           <div className="nf-review-summary">
-            {reviews.length > 0 ? (
+            {beeSummary && beeSummary.count > 0 ? (
+              <><BeeRating value={Math.round(beeSummary.average)} size={28} /><strong>{beeSummary.average.toFixed(1)} bees from {beeSummary.count} rating{beeSummary.count===1?"":"s"}</strong></>
+            ) : reviews.length > 0 ? (
               <>
                 <BeeRating value={Math.round(average)} size={28} />
                 <strong>
