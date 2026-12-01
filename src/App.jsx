@@ -2,6 +2,7 @@
 import { Fragment } from "react";
 import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import * as api from "./lib/api";
+import { MarketProductSearch } from "./components/MarketProductSearch";
 import { buildHoneyClubFulfillmentEntries, getUpcomingFulfillmentEntries } from "./lib/honeyClubFulfillment";
 import { getPartnerStoreCartCount } from "./lib/partnerStoreCart";
 import PartnerPage from "./pages/PartnerPage";
@@ -654,7 +655,7 @@ const normalizePublicPath = (pathname = "/") => {
 };
 
 const publicViewFromUrl = () =>
-  PUBLIC_PATH_VIEWS[
+  /^\/market\/?$/.test(window.location.pathname) ? "shop" : PUBLIC_PATH_VIEWS[
     normalizePublicPath(window.location.pathname)
   ] || null;
 
@@ -12197,6 +12198,23 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   const [cart, setCart] = useState([]);
+  const [marketMode] = useState(() => /^\/market\/?$/.test(window.location.pathname));
+  const [marketProductName, setMarketProductName] = useState("");
+  const [marketStatus, setMarketStatus] = useState("loading");
+  const [activeMarketIds, setActiveMarketIds] = useState([]);
+  const [selectedMarketId, setSelectedMarketId] = useState("");
+  const marketScrolled = useRef(false);
+  const activeMarkets = useMemo(() => (cat?.marketDates || []).filter(m => activeMarketIds.includes(m.id)), [cat, activeMarketIds]);
+  const marketEntry = activeMarkets.find(m=>m.id===selectedMarketId) || (activeMarkets.length===1 ? activeMarkets[0] : null);
+  useEffect(() => {
+    if (!marketMode) return;
+    const ctrl = new AbortController();
+    fetch("/.netlify/functions/active-market-checkout", {signal:ctrl.signal,cache:"no-store"})
+      .then(r => { if(!r.ok) throw new Error("Market availability"); return r.json(); })
+      .then(x=>{ if(!ctrl.signal.aborted){ setActiveMarketIds(Array.isArray(x.marketDateIds)?x.marketDateIds:[]); setMarketStatus("ready"); } })
+      .catch(()=>{if(!ctrl.signal.aborted)setMarketStatus("error");});
+    return ()=>ctrl.abort();
+  }, [marketMode]);
   const [pickSize, setPickSize] = useState("4oz");
   const [pickType, setPickType] = useState("regular");
   const [typeInfo, setTypeInfo] = useState(false);
@@ -12370,7 +12388,7 @@ export default function App() {
       return;
     }
 
-    const nextPath = publicPathForView(view);
+    const nextPath = marketMode && view === "shop" ? "/market" : publicPathForView(view);
     if (!nextPath) return;
 
     const currentPath = normalizePublicPath(
@@ -12384,7 +12402,7 @@ export default function App() {
       "",
       nextPath
     );
-  }, [view]);
+  }, [view, marketMode]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") {
@@ -12392,6 +12410,7 @@ export default function App() {
     }
 
     const privateRoute =
+      (marketMode && view === "shop") ||
       Boolean(tokenFromUrl()) ||
       Boolean(clubTokenFromUrl()) ||
       partnerLoginFromUrl() ||
@@ -12505,7 +12524,7 @@ export default function App() {
         },
       });
     }
-  }, [view, receipt?.token]);
+  }, [view, receipt?.token, marketMode]);
 
   useEffect(() => {
     const syncRouteFromLocation = () => {
@@ -12618,6 +12637,9 @@ export default function App() {
 
     return [...orderedAvailable, ...unavailable];
   }, [cat, pickSize, pickType, spunEnabled]);
+  const marketShelf = marketMode && marketProductName.trim()
+    ? shelf.filter(f=>String(f.name).toLowerCase().includes(marketProductName.trim().toLowerCase()))
+    : shelf;
 
   const inventoryLimit = (flavorId, sizeId, type) => {
     const flavor = cat?.flavors?.find((f) => f.id === flavorId);
@@ -13121,7 +13143,18 @@ export default function App() {
       ? `Same-day orders close at ${clockLabel(delivery.cutoffMinutes)} · ${leadTimeLabel(delivery.leadMinutes)} notice`
       : zone?.cutoff_label;
 
-  useEffect(() => { setSlot(method === "ship" ? { kind: "ship" } : null); }, [method, zone?.id]);
+  useEffect(() => {
+    setSlot(method === "ship" ? { kind: "ship" } : method === "market" && marketMode && marketEntry ? { kind:"market", m:marketEntry } : null);
+  }, [method, zone?.id, marketMode, marketEntry?.id]);
+  useEffect(() => {
+    if (marketMode && marketEntry) setMethod("market");
+  }, [marketMode, marketEntry?.id]);
+  useEffect(() => {
+    if (!marketMode || !cat || view !== "shop" || marketScrolled.current) return;
+    marketScrolled.current = true;
+    const timer = window.setTimeout(()=>document.getElementById("nf-market-search")?.scrollIntoView({block:"start",behavior:"instant"}),120);
+    return ()=>window.clearTimeout(timer);
+  }, [marketMode, cat, view]);
 
   useEffect(() => {
     if (method !== "delivery" || slot?.kind !== "delivery") return;
@@ -13303,7 +13336,8 @@ export default function App() {
   const bulkFlavorNotes = cart.filter((line) => line.size_id === "bulk-6lb-infused" && line.bulkFlavorName)
     .map((line) => `BULK INFUSED FLAVOR: ${line.qty} x 6 lb half-gallon, ${line.bulkFlavorName}.`)
     .join("\n");
-  const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, bulkFlavorNotes, jarReturnNotes].filter(Boolean).join("\n\n");
+  const marketCheckoutNote = marketMode && marketEntry && method === "market" && slot?.kind === "market" && slot.m.id === marketEntry.id ? "[NF_IN_PERSON_MARKET]" : "";
+  const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, bulkFlavorNotes, jarReturnNotes, marketCheckoutNote].filter(Boolean).join("\n\n");
 
   async function submit() {
     if (hasBulkCart && method === "ship") {
@@ -15715,6 +15749,12 @@ export default function App() {
           </div>
         </section>
 
+        {marketMode && <>
+          <MarketProductSearch query={marketProductName} onQuery={setMarketProductName} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus}/>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
+            {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={t.id==="spun"&&!spunEnabled} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
+          </div>
+        </>}
         <div className="nf-sticky-size-switcher">
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
@@ -15748,7 +15788,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className="nf-top-picks-after-builder">
+        <div className="nf-top-picks-after-builder" style={marketMode ? {display:"none"} : undefined}>
           <div className="nf-section-row">
             <h2 className="nf-section-title">Top Picks</h2>
             <div className="nf-section-note">Customer favorites</div>
@@ -16083,16 +16123,16 @@ export default function App() {
               Adding {sizeOf(pickSize).label} · {typeName(pickType)}
             </div>
           </div>
-          <div className="nf-section-note">{shelf.length} flavors</div>
+          <div className="nf-section-note">{marketShelf.length} flavors</div>
         </div>
 
-        {shelf.length === 0 ? (
+        {marketShelf.length === 0 ? (
           <div className="card" style={{ padding: 22, textAlign: "center", color: c.tan, fontSize: 14 }}>
-            No flavors are available right now.
+            {marketMode && marketProductName.trim() ? "No matching honey. Try another name or clear your search." : "No flavors are available right now."}
           </div>
         ) : (
           <div className="nf-pick-grid">
-            {shelf.map((f) => {
+            {marketShelf.map((f) => {
               const cartIndex = cart.findIndex(
                 (x) => x.flavor_id === f.id && x.size_id === pickSize && x.type === pickType
               );
