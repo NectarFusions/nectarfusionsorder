@@ -15502,18 +15502,6 @@ export default function App() {
         onBusiness={() => setView("businessGifts")}
       />
 
-      {/* Beyond the Hive gives visitors a way to read and subscribe without shopping. */}
-      <section className="nf-wrap" aria-label="Beyond the Hive stories" style={{paddingTop:20,paddingBottom:20}}>
-        <a href="/stories" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",padding:"20px 24px",background:"#FFF9EF",color:"#4A3313",border:"1px solid #E8D6B5",borderRadius:16,textDecoration:"none"}}>
-          <span style={{display:"grid",gap:6}}>
-            <span style={{fontSize:11,fontWeight:800,letterSpacing:1.2,textTransform:"uppercase",color:"#90641D"}}>From the hive, and beyond it</span>
-            <span style={{fontFamily:"Georgia,serif",fontSize:"clamp(20px,3vw,28px)",lineHeight:1.2}}>Beyond the Hive: stories about bees and life</span>
-            <span style={{fontSize:13,lineHeight:1.6}}>Come for the honey. Stay for the stories, and maybe a laugh or two. 🐝</span>
-          </span>
-          <span style={{fontSize:13,fontWeight:800,whiteSpace:"nowrap"}}>Explore the stories →</span>
-        </a>
-      </section>
-
       </>}
       {typeInfo && (
         <div
@@ -16881,6 +16869,18 @@ export default function App() {
             Shipping, delivery, bulk &amp; return policies
           </button>
         </div>
+
+        {/* Beyond the Hive gives visitors a way to read and subscribe without shopping. */}
+        <section aria-label="Beyond the Hive stories" style={{paddingTop:20,paddingBottom:20}}>
+          <a href="/stories" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",padding:"20px 24px",background:"#FFF9EF",color:"#4A3313",border:"1px solid #E8D6B5",borderRadius:16,textDecoration:"none"}}>
+            <span style={{display:"grid",gap:6}}>
+              <span style={{fontSize:11,fontWeight:800,letterSpacing:1.2,textTransform:"uppercase",color:"#90641D"}}>From the hive, and beyond it</span>
+              <span style={{fontFamily:"Georgia,serif",fontSize:"clamp(20px,3vw,28px)",lineHeight:1.2}}>Beyond the Hive: stories about bees and life</span>
+              <span style={{fontSize:13,lineHeight:1.6}}>Come for the honey. Stay for the stories, and maybe a laugh or two. 🐝</span>
+            </span>
+            <span style={{fontSize:13,fontWeight:800,whiteSpace:"nowrap"}}>Explore the stories →</span>
+          </a>
+        </section>
 
         <footer style={{
           marginTop: 18,
