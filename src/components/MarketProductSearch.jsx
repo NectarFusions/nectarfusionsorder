@@ -1,6 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
-import { BarcodeFormat, DecodeHintType } from "@zxing/library";
+import { BarcodeFormat, DecodeHintType, Code128Reader, BitArray } from "@zxing/library";
+
+// A second Code 128 decoder bypasses the generic image thresholding pipeline.
+// Average a few rows to suppress sensor noise, then use local contrast to find bars.
+function decodeLinear(canvas, context) {
+  const w=canvas.width,h=canvas.height;
+  if(w<100||h<8)return null;
+  const data=context.getImageData(0,0,w,h).data;
+  const reader=new Code128Reader();
+  const hints=new Map([[DecodeHintType.TRY_HARDER,true]]);
+  for(const fraction of [.5,.32,.68,.18,.82]){
+    const y=Math.round((h-1)*fraction);
+    const radius=Math.min(3,y,h-1-y);
+    const profile=new Float32Array(w);
+    for(let x=0;x<w;x++){
+      let v=0;
+      for(let dy=-radius;dy<=radius;dy++){
+        const i=((y+dy)*w+x)*4;
+        v+=.299*data[i]+.587*data[i+1]+.114*data[i+2];
+      }
+      profile[x]=v/(2*radius+1);
+    }
+    for(const windowSize of [Math.max(14,Math.round(w/50)),Math.max(22,Math.round(w/24))]){
+      const lows=new Float32Array(w),highs=new Float32Array(w);
+      for(let x=0;x<w;x++){
+        let low=255,high=0;
+        for(let j=Math.max(0,x-windowSize);j<=Math.min(w-1,x+windowSize);j++){
+          low=Math.min(low,profile[j]);high=Math.max(high,profile[j]);
+        }
+        lows[x]=low;highs[x]=high;
+      }
+      for(const fraction of [.5,.40,.60]){
+        // Padding is outside the sampled frame; never discard actual bars.
+        const padding=Math.max(20,Math.round(w*.045));
+        const bits=new BitArray(w+padding*2);
+        for(let x=0;x<w;x++)if(highs[x]-lows[x]>12&&profile[x]<lows[x]+(highs[x]-lows[x])*fraction)bits.set(x+padding);
+        try{return reader.decodeRow(y,bits,hints);}catch{}
+        bits.reverse();
+        try{return reader.decodeRow(y,bits,hints);}catch{}
+      }
+    }
+  }
+  return null;
+}
+
 
 export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status, giftScanOnly=false, autoScan=false, onGifts }) {
   const [mode, setMode] = useState(autoScan?"scan":query ? (scanned?"result":"search") : "");
@@ -58,7 +102,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     (async()=>{
       const device=cameraId?{deviceId:{exact:cameraId}}:{facingMode:{ideal:"environment"}};
       try{
-        try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...device,width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}});}
+        try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...device,width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:15}}});}
         catch(error){if(error.name==="NotAllowedError")throw error;stream=await navigator.mediaDevices.getUserMedia({audio:false,video:device});}
         if(!valid()){stop();return;}
         const track=stream.getVideoTracks()[0];
@@ -77,7 +121,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         await element.play();
         if(!valid()){stop();return;}
         let frame=0;
-        const scan=()=>{
+        setMessage("Looking for a Code 128 lot barcode…");
+        const scan=async()=>{
           if(!valid()||found)return;
           const w=element.videoWidth,h=element.videoHeight;
           const vw=element.clientWidth,vh=element.clientHeight;
@@ -85,16 +130,19 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
             const scale=Math.max(vw/w,vh/h);
             const visibleW=vw/scale,visibleH=vh/scale;
             // Vary the vertical stripe and enlargement to handle small dense Code 128 labels.
-            const variant=frame++%4;
-            const cw=Math.round(visibleW*.98),ch=Math.max(1,Math.round(visibleH*(variant===2?.52:.28)));
+            const variant=frame++%5;
+            const cw=Math.round(visibleW*.99),ch=Math.max(1,Math.round(visibleH*(variant===2?.65:variant===4?.9:.32)));
             const x=Math.round((w-cw)/2),y=Math.round((h-ch)/2+(variant===1?visibleH*.08:variant===3?-visibleH*.08:0));
-            const outW=Math.min(2200,Math.max(1000,Math.round(cw*(variant===2?1:1.5))));
+            const outW=Math.min(2600,Math.max(1200,Math.round(cw*(variant===2?1:1.3))));
             const outH=Math.max(1,Math.round(ch*outW/cw));
             canvas.width=outW;canvas.height=outH;
             context.imageSmoothingEnabled=true;
             context.drawImage(element,x,y,cw,ch,0,0,outW,outH);
             try{
-              const result=reader.decodeFromCanvas(canvas);
+              let result=null;
+              try{result=reader.decodeFromCanvas(canvas);}catch{}
+              if(!result && variant%2===0)result=decodeLinear(canvas,context);
+              if(!valid()||found)return;
               if(result?.getBarcodeFormat()===BarcodeFormat.CODE_128){
                 found=true;stop();
                 lookupLot(result,valid).catch(error=>{if(valid()){setMode("idle");setMessage(error.message||"Could not verify this lot. Scan again.");}});
@@ -102,7 +150,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
               }
             }catch{/* No readable barcode in this frame: try the next stripe. */}
           }
-          timer=setTimeout(scan,140);
+          if(valid()&&!found)timer=setTimeout(scan,200);
         };
         scan();
       }catch(error){
@@ -128,7 +176,29 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     const valid=()=>generation.current===run;
     const url=URL.createObjectURL(file);
     setMode("photo");setMessage("Reading barcode photo…");
-    try{const result=await readerForLots().decodeFromImageUrl(url);await lookupLot(result,valid);}
+    try{
+      const reader=readerForLots();
+      let result=null;
+      try{result=await reader.decodeFromImageUrl(url);}catch{}
+      if(!result&&valid()){
+        const image=new Image();
+        image.src=url;
+        await image.decode();
+        const canvas=document.createElement("canvas");
+        const context=canvas.getContext("2d",{willReadFrequently:true});
+        for(const crop of [1,.8,.55]){
+          if(!context||!valid()||result)break;
+          const width=image.naturalWidth,height=image.naturalHeight*crop;
+          const scale=Math.min(1,2600/width);
+          canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+          context.drawImage(image,0,(image.naturalHeight-height)/2,width,height,0,0,canvas.width,canvas.height);
+          try{result=reader.decodeFromCanvas(canvas);}catch{}
+          if(!result)result=decodeLinear(canvas,context);
+        }
+      }
+      if(!result)throw Error("Barcode not decoded");
+      await lookupLot(result,valid);
+    }
     catch(error){if(valid()){setMode("idle");setMessage("Could not read or verify this barcode. Keep the bars sharp and fully visible, then try again.");}}
     finally{URL.revokeObjectURL(url);}
   };
@@ -163,7 +233,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <video ref={video} autoPlay muted playsInline onClick={()=>focusCamera(trackRef.current)} style={{display:"block",width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",borderRadius:0}}/>
         <div aria-hidden="true" style={{position:"absolute",inset:"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}><div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/></div>
       </div>
-      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Center one barcode inside the rectangle, including the white space at both ends. Hold steady and move back slightly if blurry.</p>
+      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Center one barcode inside the rectangle, leaving white space on both sides. Move slowly closer or farther away until the thin bars are sharp.</p>
+      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>Code 128 scanner · v3</p>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
         {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
