@@ -12197,6 +12197,109 @@ html {
   }
 }
 
+/* Market cart: a single full-screen scroll surface, not a shrinking item pane. */
+.nf-market-page .nf-market-cart-dialog.nf-cart-tray.open {
+  position:fixed !important;
+  inset:0 !important;
+  z-index:600 !important;
+  width:100% !important;
+  height:100vh !important;
+  height:100dvh !important;
+  max-height:none !important;
+  display:block !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain !important;
+  -webkit-overflow-scrolling:touch;
+  contain:none !important;
+  box-sizing:border-box !important;
+  background:linear-gradient(180deg,#249FE8 0%,#147FBE 100%) !important;
+}
+.nf-market-page .nf-market-cart-dialog .nf-cart-tray-inner {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  justify-content:flex-start !important;
+  height:auto !important;
+  min-height:100% !important;
+  max-height:none !important;
+  width:min(640px,100%) !important;
+  box-sizing:border-box !important;
+  padding:16px 14px calc(24px + env(safe-area-inset-bottom,0px)) !important;
+  overflow:visible !important;
+}
+.nf-market-page .nf-market-cart-dialog .nf-cart-simple-header {
+  position:static !important;
+  flex:0 0 auto !important;
+  margin-bottom:12px !important;
+}
+.nf-market-page .nf-market-cart-dialog.nf-cart-tray.open .nf-cart-items {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  grid-auto-rows:auto !important;
+  align-content:start !important;
+  flex:0 0 auto !important;
+  height:auto !important;
+  min-height:84px !important;
+  max-height:none !important;
+  overflow:visible !important;
+  margin:0 0 16px !important;
+  padding:8px !important;
+  gap:8px !important;
+}
+.nf-market-page .nf-market-cart-dialog.nf-cart-tray.open .nf-cart-item {
+  display:grid !important;
+  grid-template-columns:10px minmax(0,1fr) 34px 24px 34px 34px !important;
+  grid-column:1 !important;
+  grid-row:auto !important;
+  align-items:center !important;
+  gap:6px !important;
+  height:auto !important;
+  min-height:76px !important;
+  padding:10px 8px !important;
+  overflow:visible !important;
+  box-sizing:border-box !important;
+}
+.nf-market-page .nf-market-cart-dialog .nf-cart-item-name strong,
+.nf-market-page .nf-market-cart-dialog .nf-cart-item-name small {
+  white-space:normal !important;
+  overflow:visible !important;
+  overflow-wrap:anywhere !important;
+  text-overflow:clip !important;
+  color:#fff !important;
+}
+.nf-market-page .nf-market-cart-dialog.nf-cart-tray.open .nf-cart-item-name strong {font-size:16px !important;}
+.nf-market-page .nf-market-cart-dialog.nf-cart-tray.open .nf-cart-item-name small {font-size:12px !important;}
+.nf-market-page .nf-market-cart-dialog.nf-cart-tray.open .nf-cart-item button {
+  width:34px !important;
+  height:38px !important;
+  min-width:0 !important;
+  padding:0 !important;
+  line-height:1 !important;
+}
+.nf-market-page .nf-market-cart-dialog .nf-cart-summary {
+  flex:0 0 auto !important;
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  align-items:stretch !important;
+  gap:12px !important;
+  height:auto !important;
+  overflow:visible !important;
+}
+.nf-market-page .nf-market-cart-dialog .nf-cart-summary > * {grid-column:1 !important; min-width:0;}
+@media(max-width:390px) {
+  .nf-market-page .nf-market-cart-dialog.nf-cart-tray.open .nf-cart-item {
+    grid-template-columns:10px minmax(0,1fr) 40px 28px 40px 40px !important;
+    gap:5px !important;
+  }
+  .nf-market-page .nf-market-cart-dialog .nf-cart-item-dot {grid-row:1;grid-column:1;}
+  .nf-market-page .nf-market-cart-dialog .nf-cart-item-name {grid-row:1;grid-column:2 / -1;}
+  .nf-market-page .nf-market-cart-dialog .nf-cart-item > button:nth-child(3) {grid-row:2;grid-column:3;}
+  .nf-market-page .nf-market-cart-dialog .nf-cart-item-qty {grid-row:2;grid-column:4;}
+  .nf-market-page .nf-market-cart-dialog .nf-cart-item > button:nth-child(5) {grid-row:2;grid-column:5;}
+  .nf-market-page .nf-market-cart-dialog .nf-cart-item > button:nth-child(6) {grid-row:2;grid-column:6;}
+}
+
 `;
 
 export default function App() {
@@ -12328,7 +12431,7 @@ export default function App() {
   const [subMarketPopupStep, setSubMarketPopupStep] = useState(0);
 
   useEffect(() => {
-    if (!reviewOpen && !typeInfo && !checkoutOpen) return undefined;
+    if (!reviewOpen && !typeInfo && !checkoutOpen && !(marketMode && cartOpen)) return undefined;
 
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
@@ -12340,7 +12443,7 @@ export default function App() {
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
     };
-  }, [reviewOpen, typeInfo, checkoutOpen]);
+  }, [reviewOpen, typeInfo, checkoutOpen, marketMode, cartOpen]);
 
   const reload = useCallback(async () => {
     try { setCat(await api.getCatalog()); }
@@ -15391,7 +15494,7 @@ export default function App() {
     <div className={`nf ${marketMode?"nf-market-page":""}`}><style>{CSS}</style>
       {marketMode&&marketAddedToast&&<div role="status" aria-live="polite" style={{position:"fixed",top:"calc(88px + env(safe-area-inset-top, 0px))",left:"50%",transform:"translateX(-50%)",zIndex:360,width:"max-content",maxWidth:"calc(100vw - 32px)",boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,padding:"11px 16px",borderRadius:12,background:"#191919",color:"#fff",boxShadow:"0 4px 16px #0003",pointerEvents:"none",fontFamily:"system-ui,sans-serif"}}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#a8e1b2" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><div><strong style={{display:"block",fontSize:14}}>Item added to cart</strong><span style={{fontSize:12}}>{marketAddedToast.name} · {marketAddedToast.detail}</span></div></div>}
       {marketMode ? (
-        <button type="button" aria-label={`Open cart with ${marketCartCount} items`} aria-expanded={cartOpen} onClick={()=>cartOpen?setCartOpen(false):openMarketCart()} className="nf-market-cart-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg><span>{marketCartCount}</span></button>
+        !cartOpen && !checkoutOpen && !reviewOpen && <button type="button" aria-label={`Open cart with ${marketCartCount} items`} aria-expanded={cartOpen} onClick={()=>cartOpen?setCartOpen(false):openMarketCart()} className="nf-market-cart-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg><span>{marketCartCount}</span></button>
       ) : <>
       <Header big right={nav} />
       <GiftsHomepageFeature
@@ -17088,7 +17191,7 @@ export default function App() {
       {/* ON-DEMAND CART — opens only when the customer clicks the cart */}
       {(cart.length > 0 || marketMode) && !typeInfo && cartOpen && !checkoutOpen && (
         <aside
-          className="nf-cart-tray open nf-cart-simple"
+          className={`nf-cart-tray open nf-cart-simple${marketMode?" nf-market-cart-dialog":""}`}
           aria-label="Your cart"
           role="dialog"
           aria-modal="true"
