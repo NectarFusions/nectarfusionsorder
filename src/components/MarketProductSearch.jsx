@@ -4,13 +4,13 @@ import { BarcodeFormat, DecodeHintType, Code128Reader, BitArray } from "@zxing/l
 
 // A second Code 128 decoder bypasses the generic image thresholding pipeline.
 // Average a few rows to suppress sensor noise, then use local contrast to find bars.
-function decodeLinear(canvas, context) {
+function decodeLinear(canvas, context, curved=false) {
   const w=canvas.width,h=canvas.height;
   if(w<100||h<8)return null;
   const data=context.getImageData(0,0,w,h).data;
   const reader=new Code128Reader();
   const hints=new Map([[DecodeHintType.TRY_HARDER,true]]);
-  for(const fraction of [.5,.32,.68,.18,.82]){
+  for(const fraction of curved?[.5,.38,.62,.25,.75]:[.5,.32,.68,.18,.82]){
     const y=Math.round((h-1)*fraction);
     const radius=Math.min(3,y,h-1-y);
     const profile=new Float32Array(w);
@@ -22,12 +22,36 @@ function decodeLinear(canvas, context) {
       }
       profile[x]=v/(2*radius+1);
     }
+    // A cylindrical jar compresses the barcode modules near its sides.
+    // Try several inverse cylindrical projections, without altering the decoded ID.
+    const profiles=curved?[]:[profile];
+    if(curved){
+      // Locate the dense bar band from local horizontal transitions.
+      const edges=[];
+      for(let x=2;x<w-2;x++)if(Math.abs(profile[x+2]-profile[x-2])>22)edges.push(x);
+      const center=edges.length>20?(edges[Math.floor(edges.length*.04)]+edges[Math.floor(edges.length*.96)])/2:(w-1)/2;
+      const half=edges.length>20?Math.max(w*.20,(edges[Math.floor(edges.length*.96)]-edges[Math.floor(edges.length*.04)])/2):w*.36;
+      for(const angle of [.45,.7,.95,1.15]){
+        const projected=new Float32Array(w);
+        const sin=Math.sin(angle);
+        for(let x=0;x<w;x++){
+          const t=(x-center)/half;
+          // Continue linearly outside the barcode band to preserve quiet zones.
+          const magnitude=Math.abs(t);
+          const src=center+Math.sign(t)*half*(magnitude<=1?Math.sin(angle*magnitude)/sin:1+(magnitude-1)*angle*Math.cos(angle)/sin);
+          const k=Math.max(0,Math.min(w-1,src)),i=Math.floor(k);
+          projected[x]=profile[i]*(1-(k-i))+profile[Math.min(i+1,w-1)]*(k-i);
+        }
+        profiles.push(projected);
+      }
+    }
+    for(const row of profiles){
     for(const windowSize of [Math.max(14,Math.round(w/50)),Math.max(22,Math.round(w/24))]){
       const lows=new Float32Array(w),highs=new Float32Array(w);
       for(let x=0;x<w;x++){
         let low=255,high=0;
         for(let j=Math.max(0,x-windowSize);j<=Math.min(w-1,x+windowSize);j++){
-          low=Math.min(low,profile[j]);high=Math.max(high,profile[j]);
+          low=Math.min(low,row[j]);high=Math.max(high,row[j]);
         }
         lows[x]=low;highs[x]=high;
       }
@@ -35,11 +59,12 @@ function decodeLinear(canvas, context) {
         // Padding is outside the sampled frame; never discard actual bars.
         const padding=Math.max(20,Math.round(w*.045));
         const bits=new BitArray(w+padding*2);
-        for(let x=0;x<w;x++)if(highs[x]-lows[x]>12&&profile[x]<lows[x]+(highs[x]-lows[x])*fraction)bits.set(x+padding);
+        for(let x=0;x<w;x++)if(highs[x]-lows[x]>12&&row[x]<lows[x]+(highs[x]-lows[x])*fraction)bits.set(x+padding);
         try{return reader.decodeRow(y,bits,hints);}catch{}
         bits.reverse();
         try{return reader.decodeRow(y,bits,hints);}catch{}
       }
+    }
     }
   }
   return null;
@@ -121,6 +146,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         await element.play();
         if(!valid()){stop();return;}
         let frame=0;
+        let nativeDetector=null;
+        try{if(typeof globalThis.BarcodeDetector==="function")nativeDetector=new globalThis.BarcodeDetector({formats:["code_128"]});}catch{}
         setMessage("Looking for a Code 128 lot barcode…");
         const scan=async()=>{
           if(!valid()||found)return;
@@ -141,7 +168,9 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
             try{
               let result=null;
               try{result=reader.decodeFromCanvas(canvas);}catch{}
+              if(!result && nativeDetector){try{const hits=await nativeDetector.detect(canvas);const hit=hits.find(h=>h.format==="code_128"&&h.rawValue);if(hit)result={getBarcodeFormat:()=>BarcodeFormat.CODE_128,getText:()=>hit.rawValue};}catch{}}
               if(!result && variant%2===0)result=decodeLinear(canvas,context);
+              if(!result && variant===4)result=decodeLinear(canvas,context,true);
               if(!valid()||found)return;
               if(result?.getBarcodeFormat()===BarcodeFormat.CODE_128){
                 found=true;stop();
@@ -194,6 +223,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
           context.drawImage(image,0,(image.naturalHeight-height)/2,width,height,0,0,canvas.width,canvas.height);
           try{result=reader.decodeFromCanvas(canvas);}catch{}
           if(!result)result=decodeLinear(canvas,context);
+          if(!result)result=decodeLinear(canvas,context,true);
         }
       }
       if(!result)throw Error("Barcode not decoded");
@@ -233,8 +263,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <video ref={video} autoPlay muted playsInline onClick={()=>focusCamera(trackRef.current)} style={{display:"block",width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",borderRadius:0}}/>
         <div aria-hidden="true" style={{position:"absolute",inset:"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}><div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/></div>
       </div>
-      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Center one barcode inside the rectangle, leaving white space on both sides. Move slowly closer or farther away until the thin bars are sharp.</p>
-      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>Code 128 scanner · v3</p>
+      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Face the label straight toward the camera. Tilt the jar slightly to remove glare, and keep both ends of the barcode visible.</p>
+      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>Code 128 scanner · v4</p>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
         {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
