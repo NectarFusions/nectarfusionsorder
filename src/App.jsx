@@ -28,7 +28,7 @@ import AdminOrderDeliveryButton from "./pages/AdminOrderDeliveryButton";
 import AdminFulfillmentTimeline from "./components/AdminFulfillmentTimeline";
 import SpecialEventOrderPage from "./pages/SpecialEventOrderPage";
 import GiftsPage, { GiftsHomepageFeature } from "./pages/GiftsPage";
-import BulkHoneyPage, { BulkHoneyHomepageFeature, JarReturnCheckout } from "./pages/BulkHoneyPage";
+import BulkHoneyPage, { JarReturnCheckout } from "./pages/BulkHoneyPage";
 
 /* ============================================================
    NECTARFUSIONS — ORDER SYSTEM
@@ -11195,6 +11195,39 @@ html {
   top:var(--nf-scroll-top) !important;
   margin:0 !important;
 }
+.nf-order-gift-links {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-top:16px;
+}
+.nf-order-gift-links .btn {
+  width:100%;
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-weight:800;
+  border-color:#D8C49E;
+  background:#FFFFFF;
+  color:#082C5C;
+  text-decoration:none;
+  white-space:normal;
+  box-sizing:border-box;
+}
+@media (min-width:781px) {
+  .nf-bundle-grid .nf-size-stack,
+  .nf-bundle-grid.size-only .nf-size-stack {
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  }
+}
+@media (min-width:521px) and (max-width:780px) {
+  .nf-bundle-grid .nf-size-stack,
+  .nf-bundle-grid.size-only .nf-size-stack {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
 /* TOP PICKS — EXPLICIT ADD TO CART CTA */
 
 .nf-top-add-cart {
@@ -15643,153 +15676,6 @@ export default function App() {
             </article>
           </div>
 
-          <section
-            className="card"
-            style={{
-              position: "relative",
-              overflow: "hidden",
-              marginTop: 24,
-              marginBottom: 32,
-              padding: "clamp(28px,5vw,46px)",
-              border: "2px solid #F7C41C",
-              borderRadius: 26,
-              background:
-                "radial-gradient(circle at 92% 10%, rgba(247,196,28,.24), transparent 27%), linear-gradient(135deg, #12384D 0%, #185B78 58%, #1B6F91 100%)",
-              boxShadow: "0 22px 52px rgba(35,45,51,.18)",
-            }}
-          >
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                width: 210,
-                height: 210,
-                right: -72,
-                bottom: -112,
-                borderRadius: "50%",
-                border: "34px solid rgba(255,255,255,.055)",
-              }}
-            />
-
-            <div
-              className="nf-modern-kicker"
-              style={{
-                position: "relative",
-                zIndex: 1,
-                color: "#F7C41C",
-                letterSpacing: ".085em",
-              }}
-            >
-              Weddings · Showers · Events · Gifts
-            </div>
-
-            <div
-              className="display"
-              style={{
-                position: "relative",
-                zIndex: 1,
-                maxWidth: 760,
-                marginTop: 7,
-                fontSize: "clamp(39px,6vw,62px)",
-                lineHeight: .94,
-                color: "#FFFFFF",
-              }}
-            >
-              PLANNING SOMETHING SPECIAL?
-            </div>
-
-            <p
-              style={{
-                position: "relative",
-                zIndex: 1,
-                margin: "12px 0 0",
-                maxWidth: 650,
-                fontSize: 15,
-                lineHeight: 1.7,
-                fontWeight: 650,
-                color: "#E4F0F5",
-              }}
-            >
-              Create memorable honey favors for weddings, showers,
-              celebrations, and business events. Choose a bundle or
-              build the exact quantity you need.
-            </p>
-
-            <div
-              style={{
-                position: "relative",
-                zIndex: 1,
-                display: "flex",
-                gap: 8,
-                flexWrap: "wrap",
-                marginTop: 18,
-              }}
-            >
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  minHeight: 34,
-                  padding: "7px 11px",
-                  borderRadius: 999,
-                  background: "rgba(255,255,255,.12)",
-                  border: "1px solid rgba(255,255,255,.18)",
-                  color: "#FFFFFF",
-                  fontSize: 11.5,
-                  fontWeight: 900,
-                  letterSpacing: ".035em",
-                }}
-              >
-                25 · 50 · 100 FAVOR BUNDLES
-              </span>
-
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  minHeight: 34,
-                  padding: "7px 11px",
-                  borderRadius: 999,
-                  background: "rgba(247,196,28,.16)",
-                  border: "1px solid rgba(247,196,28,.42)",
-                  color: "#FFE379",
-                  fontSize: 11.5,
-                  fontWeight: 900,
-                  letterSpacing: ".035em",
-                }}
-              >
-                CUSTOM QUANTITIES
-              </span>
-            </div>
-
-            <a
-              href="/special-events"
-              className="btn solid"
-              style={{
-                position: "relative",
-                zIndex: 1,
-                marginTop: 20,
-                padding: "13px 20px",
-                minHeight: 50,
-                borderColor: "#F7C41C",
-                background: "#F7C41C",
-                color: "#173C52",
-                fontSize: 15,
-                fontWeight: 950,
-                boxShadow: "0 8px 20px rgba(0,0,0,.14)",
-                display: "inline-flex",
-                alignItems: "center",
-              }}
-              onClick={(event) =>
-                handlePublicLink(event, "eventGateway")
-              }
-            >
-              Plan Your Event →
-            </a>
-          </section>
-
-          {/* nf-premium-half-gallon-home-v1: separate pantry staple offer below Planning Something Special. */}
-          <BulkHoneyHomepageFeature onOpen={() => setView("bulkHoney")} />
 
           <section className="nf-type-selector-section">
             <div className="nf-wrap">
@@ -15988,6 +15874,16 @@ export default function App() {
                   </span>
                 </button>
               ))}
+              <a href="/bulk-honey" className="btn nf-half-gallon-size-link"
+                onClick={(event) => handlePublicLink(event, "bulkHoney")}
+                style={{textAlign:"left",display:"grid",gridTemplateColumns:"1fr auto",alignItems:"center",gap:10,padding:"14px 15px",textDecoration:"none"}}
+              >
+                <span>
+                  <div className="display" style={{fontSize:29}}>Half Gallon</div>
+                  <div style={{fontSize:13,fontWeight:700,opacity:.72}}>6 lb honey</div>
+                </span>
+                <span aria-hidden="true" style={{fontSize:14,fontWeight:900,color:c.amber}}>Shop →</span>
+              </a>
             </div>
 
             {pickSize === B.size ? (
@@ -16034,15 +15930,14 @@ export default function App() {
               </div>
             )}
           </div>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => setView("holidayGifts")}
-            style={{ width: "100%", minHeight: 48, marginTop: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontWeight: 800, borderColor: "#D8C49E", background: "#FFFFFF", color: "#082C5C" }}
-          >
-            <span>Holiday Gifts</span>
-            <span aria-hidden="true">→</span>
-          </button>
+          <div className="nf-order-gift-links">
+            <a href="/gifts/holiday" className="btn ghost" onClick={(event) => handlePublicLink(event, "holidayGifts")}>
+              <span>Holiday Gifts</span><span aria-hidden="true">→</span>
+            </a>
+            <a href="/special-events" className="btn ghost" onClick={(event) => handlePublicLink(event, "eventGateway")}>
+              <span>Event Gifts</span><span aria-hidden="true">→</span>
+            </a>
+          </div>
         </section>
         </>}
 
