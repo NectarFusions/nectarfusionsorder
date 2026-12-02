@@ -208,3 +208,118 @@
 .nf-tin-designs { margin-top: 1.25rem; }
 .nf-tin-designs .nf-photo-choices > div { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 .nf-tin-designs .nf-photo-choices img { aspect-ratio: 2; object-fit: contain; background: white; }
+
+
+/* nf-home-gift-spotlight-v2: high-contrast homepage feature only. */
+.nf .nf-gifts-home-banner {
+  grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);
+  padding:0;
+  min-height:340px;
+  margin-top:28px;
+  margin-bottom:28px;
+  border:2px solid #E9B82B;
+  background:linear-gradient(128deg,#082C5C 0%,#125D91 62%,#167DB0 100%);
+  color:#fff;
+  box-shadow:0 14px 34px rgba(8,44,92,.20);
+}
+.nf .nf-gifts-home-banner .nf-gifts-home-copy {
+  min-width:0;
+  padding:clamp(26px,4vw,52px);
+  gap:0;
+}
+.nf .nf-gifts-home-banner .nf-gifts-eyebrow {
+  color:#FFE49A;
+  font-size:clamp(12px,1.25vw,15px);
+  font-weight:800;
+  letter-spacing:.095em;
+  line-height:1.45;
+}
+.nf .nf-gifts-home-banner h2 {
+  color:#fff;
+  font-size:clamp(40px,5.1vw,68px);
+  line-height:1.05;
+  margin:12px 0 24px;
+  letter-spacing:-.045em;
+}
+.nf .nf-gifts-home-banner h2 em {color:#FFD66A;}
+.nf .nf-gifts-home-banner .nf-gifts-home-actions {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+  max-width:520px;
+}
+.nf .nf-gifts-home-banner .nf-gifts-home-actions button {
+  min-height:60px;
+  padding:14px 12px;
+  font-size:clamp(17px,1.8vw,22px);
+  font-weight:850;
+  line-height:1.2;
+  border-radius:12px;
+  width:100%;
+  white-space:normal;
+  transition:background .18s ease, box-shadow .18s ease;
+}
+.nf .nf-gifts-home-banner .nf-gifts-primary {
+  background:#F7C41C;
+  border-color:#F7C41C;
+  color:#082C5C;
+  box-shadow:0 5px 15px #061D3A40;
+}
+.nf .nf-gifts-home-banner .nf-gifts-primary:hover,
+.nf .nf-gifts-home-banner .nf-gifts-primary:focus-visible {
+  background:#FFE17A;
+  border-color:#FFE17A;
+  color:#082C5C;
+}
+.nf .nf-gifts-home-banner .nf-gifts-quiet {
+  background:transparent;
+  border-color:#FFFFFF;
+  color:#FFFFFF;
+}
+.nf .nf-gifts-home-banner .nf-gifts-quiet:hover,
+.nf .nf-gifts-home-banner .nf-gifts-quiet:focus-visible {
+  background:#FFFFFF;
+  color:#082C5C;
+}
+.nf .nf-gifts-home-banner button:focus-visible {
+  outline:3px solid #FFE49A;
+  outline-offset:3px;
+}
+.nf .nf-gifts-home-banner > img {
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:340px;
+  max-height:none;
+  object-fit:cover;
+  object-position:center;
+}
+@media(max-width:680px) {
+  .nf .nf-gifts-home-banner {
+    grid-template-columns:minmax(0,1fr);
+    width:calc(100% - 24px);
+    min-height:0;
+    margin-top:22px;
+    margin-bottom:22px;
+    border-radius:18px;
+  }
+  .nf .nf-gifts-home-banner .nf-gifts-home-copy {
+    padding:24px 20px 25px;
+  }
+  .nf .nf-gifts-home-banner h2 {
+    font-size:clamp(35px,8.7vw,52px);
+    margin:10px 0 20px;
+  }
+  .nf .nf-gifts-home-banner .nf-gifts-home-actions {gap:9px;}
+  .nf .nf-gifts-home-banner .nf-gifts-home-actions button {
+    min-height:54px;
+    font-size:18px;
+    padding:11px 8px;
+  }
+  .nf .nf-gifts-home-banner > img {
+    min-height:0;
+    height:clamp(170px,48vw,290px);
+    object-position:center;
+  }
+}
