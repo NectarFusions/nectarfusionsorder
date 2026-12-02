@@ -13,15 +13,6 @@ function giftEmail(subject, details) {
 
 const giftProducts = [
   {
-    key: "bear13",
-    title: "13 oz Raw Michigan Honey Bear",
-    eyebrow: "A holiday statement • Raw Michigan honey",
-    price: "$24.00",
-    copy: "A beautiful way to share a little piece of Michigan this holiday season. Filled with premium raw Michigan honey, gently strained to retain its naturally occurring pollen. Pure golden goodness in a charming glass bear that makes gifting feel extra special.",
-    image: "/images/gifts/honey-bear-13oz.jpg",
-    alt: "13 oz glass honey bear filled with raw Michigan honey, black lid",
-  },
-  {
     key: "bear6",
     title: "6 oz Glass Honey Bear",
     eyebrow: "A thoughtful little gift • Choose your flavor",
@@ -73,19 +64,58 @@ function GiftTabs({ mode }) {
   );
 }
 
-// nf-gift-personalized-tags-v1: One dipper and one custom tag per selected bear.
-// The text is validated here and again in the App before the order is placed.
-const tidyGiftWords = (value) => String(value || "").replace(/\s+/g, " ").trim();
-const giftWordCount = (value) => tidyGiftWords(value).split(" ").filter(Boolean).length;
+// Product and option photographs supplied by NectarFusions, combined into a lightweight preview sheet.
+const bearPhotoSheet = "/images/gifts/holiday-bear-options.avif";
+const bearOptions = {
+  mug: [["Red",0],["Green",1]],
+  bow: [["White",0],["Gold",1],["Red",2],["Green",3]],
+  ribbon: [["Red",4],["Gold",5]],
+};
+function BearPhoto({mug,back=false,className="",label}) {
+  return <div role="img" aria-label={label || `${mug} mug gift, ${back?"back":"front"} view`}
+    className={`nf-holiday-bear-photo ${className}`}
+    style={{backgroundImage:`url(${bearPhotoSheet})`,backgroundPosition:`${mug==="Green"?100:0}% ${back?80:0}%`}}/>;
+}
+function HolidayBearCard({onAddGift,giftInventory}) {
+  const [mug,setMug] = useState("");
+  const [bow,setBow] = useState("");
+  const [ribbon,setRibbon] = useState("");
+  const [back,setBack] = useState(false);
+  const stock=giftInventory?.bear13;
+  const ready=Boolean(mug && bow && ribbon && stock?.available && Number(stock.price)===35);
+  const displayMug=mug || "Red";
+  return <article className="nf-gifts-featured-card nf-holiday-bear-card">
+    <div className="nf-gifts-featured-media">
+      <BearPhoto mug={displayMug} back={back} className="nf-holiday-bear-main"/>
+      <div className="nf-gifts-image-views" role="group" aria-label="Gift photo angles">
+        {[false,true].map(angle=><button key={String(angle)} type="button" aria-pressed={back===angle} className={back===angle?"selected":""} onClick={()=>setBack(angle)}><BearPhoto mug={displayMug} back={angle}/><span>{angle?"Back view":"Front view"}</span></button>)}
+      </div>
+    </div>
+    <div className="nf-gifts-featured-copy">
+      <h3>13 oz Holiday Bear Gift Set</h3>
+      <strong className="nf-gifts-price">$35.00</strong>
+      <p>Raw Michigan honey in a glass bear, nestled in a festive mug and wrapped with your choice of bow and ribbon. Ready to gift.</p>
+      <fieldset className="nf-gift-choices nf-bear-option-choices">
+        <legend>Choose your mug</legend>
+        <div>{bearOptions.mug.map(([color])=><button key={color} type="button" aria-pressed={mug===color} onClick={()=>{setMug(color);setBack(false);}}><BearPhoto mug={color}/><span>{color} mug</span></button>)}</div>
+      </fieldset>
+      {[["bow","Choose your bow",bow,setBow],["ribbon","Choose your ribbon",ribbon,setRibbon]].map(([kind,heading,value,setValue])=><fieldset key={kind} className="nf-gift-choices nf-bear-option-choices nf-bear-color-choices">
+        <legend>{heading}</legend><div>{bearOptions[kind].map(([color,index])=><button key={color} type="button" aria-pressed={value===color} onClick={()=>setValue(color)}><span aria-hidden="true" className="nf-bear-option-photo" style={{backgroundImage:`url(${bearPhotoSheet})`,backgroundPosition:`${index*20}% 100%`}}/><span>{color}</span></button>)}</div>
+      </fieldset>)}
+      <small>Photos show example wrapping; your selected colors will be used.</small>
+      <button type="button" className="nf-gifts-primary" disabled={!ready} onClick={()=>onAddGift?.("bear13",{bearMug:mug,bearBow:bow,bearRibbon:ribbon})}>
+        {!stock?.available?"Currently unavailable":!ready?"Choose your mug, bow and ribbon":"Add to cart · $35.00"}
+      </button>
+      {stock?.available&&<small className="nf-gifts-stock-note">{stock.remaining} available</small>}
+    </div>
+  </article>;
+}
 
 function GiftCards({ size, onAddGift, giftInventory }) {
   const [sixOunceFlavor, setSixOunceFlavor] = useState("bear6");
   const [sixOunceView, setSixOunceView] = useState("photo");
   const [flavorChoicesOpen, setFlavorChoicesOpen] = useState(false);
-  const [giftSettings, setGiftSettings] = useState({
-    bear6: { enabled: false, tag: "" },
-    bear13: { enabled: false, tag: "" },
-  });
+  const [giftSettings, setGiftSettings] = useState({ bear6: { enabled: false } });
   const updateGiftSetting = (key, changes) => {
     setGiftSettings((current) => ({
       ...current,
@@ -110,9 +140,7 @@ function GiftCards({ size, onAddGift, giftInventory }) {
           const selectedFlavor = sixOunceFlavors.find((flavor) => flavor.key === sixOunceFlavor);
           const gift = giftSettings[item.key];
           const boxed = needsFlavorChoice && gift.enabled;
-          const tag = tidyGiftWords(gift.tag);
-          const tagWords = giftWordCount(gift.tag);
-          const giftDetailsReady = !gift.enabled || (boxed && !tag) || (tagWords >= 1 && tagWords <= 5 && tag.length <= 80);
+          const giftDetailsReady = true;
           const gallery = needsFlavorChoice ? sixOunceGallery[chosenKey] : null;
           const mainPhoto = boxed ? "/images/gifts/6oz-holiday-box.webp" : gallery ? (gift.enabled ? gallery.gift : gallery.plain) : item.image;
           const insideBox = boxed && sixOunceView === "inside";
@@ -121,7 +149,7 @@ function GiftCards({ size, onAddGift, giftInventory }) {
           const shownAlt = insideBox ? "A glass honey bear and wooden dipper nestled inside the open holiday gift box" : boxed && sixOunceView === "photo" ? "Glass honey bear with a wooden honey dipper and red and white holiday gift box" : gallery
             ? (sixOunceView === "360"
               ? `360-degree rotating view of the 6 oz ${gallery.label} bear jar without gift packaging`
-              : `6 oz ${gallery.label} bear ${gift.enabled ? "wrapped as a gift with a honey dipper and tag" : "without gift wrapping"}`)
+              : `6 oz ${gallery.label} bear ${gift.enabled ? "wrapped as a gift with a honey dipper" : "without gift wrapping"}`)
             : item.alt;
 
           return (
@@ -215,42 +243,22 @@ function GiftCards({ size, onAddGift, giftInventory }) {
                     />
                     <span>
                       <strong>{needsFlavorChoice ? "Make it a gift for free shipping!" : "Make it a gift"}</strong>
-                      <small>{needsFlavorChoice ? "$28.99 with a gift box, wooden honey dipper and free Michigan shipping." : "Includes 1 honey dipper + 1 personalized tag per bear"}</small>
+                      <small>{needsFlavorChoice ? "$28.99 with a gift box, wooden honey dipper and free Michigan shipping." : "Includes gift packaging"}</small>
                     </span>
                   </label>
-                  {gift.enabled && (
-                    <div className="nf-gifts-custom-tag">
-                      <label htmlFor={`nf-gifts-tag-${item.key}`}>Personalized tag {boxed && "(optional)"} <span>(5 words maximum)</span></label>
-                      <input
-                        id={`nf-gifts-tag-${item.key}`}
-                        type="text"
-                        autoComplete="off"
-                        maxLength={80}
-                        value={gift.tag}
-                        placeholder="e.g., Wishing You Sweet Holidays"
-                        onChange={(event) => {
-                          const next = event.target.value.replace(/[\r\n\t]+/g, " ");
-                          if (giftWordCount(next) <= 5) updateGiftSetting(item.key, { tag: next });
-                        }}
-                        aria-describedby={`nf-gifts-tag-help-${item.key}`}
-                      />
-                      <small id={`nf-gifts-tag-help-${item.key}`} className="nf-gifts-custom-tag-help">
-                        {tagWords}/5 words · One tag per gifted bear. Each bear will receive the same text if you add multiple.
-                      </small>
-                    </div>
-                  )}
+
                 </div>
 
                 <button
                   type="button"
                   className="nf-gifts-primary"
                   disabled={!chosenKey || !available || !giftDetailsReady}
-                  onClick={() => onAddGift?.(chosenKey, gift.enabled ? { giftWrap: true, giftTag: tag, boxed } : { giftWrap: false })}
+                  onClick={() => onAddGift?.(chosenKey, gift.enabled ? { giftWrap: true, boxed } : { giftWrap: false })}
                   aria-label={needsFlavorChoice
                     ? `Add 6 oz ${selectedFlavor?.label || "honey"} bear to cart`
                     : `Add ${item.title} to cart`}
                 >
-                  {!chosenKey ? "Choose Flavor First" : !giftDetailsReady ? "Add Tag Text First" : available ? "Add to Cart →" : "Currently Unavailable"}
+                  {!chosenKey ? "Choose Flavor First" : available ? "Add to Cart →" : "Currently Unavailable"}
                 </button>
                 {available && <small className="nf-gifts-stock-note">{state.remaining} available</small>}
               </div>
@@ -347,7 +355,7 @@ function GiftPicker({ onAddGift, giftInventory }) {
                 onClick={() => onAddGift?.("bearPair")}>{pairAvailable ? "Add bundle to cart" : "Currently unavailable"}</button>
             </div>
           </article>
-        ) : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
+        ) : selection === "bear13" ? <HolidayBearCard onAddGift={onAddGift} giftInventory={giftInventory}/> : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
       </>}
       {category === "tins" && <>
         <article className="nf-gift-tin-detail">

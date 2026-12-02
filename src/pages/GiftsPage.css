@@ -323,3 +323,19 @@
     object-position:center;
   }
 }
+
+/* 13 oz holiday bear presentation picker */
+.nf-holiday-bear-card .nf-gifts-featured-media {align-self:start;padding:14px}
+.nf-holiday-bear-photo {aspect-ratio:3/4;background-size:200% 225%;background-repeat:no-repeat;border-radius:10px;width:100%;background-color:#f5e8da;}
+.nf-holiday-bear-main {max-width:300px;margin:0 auto;}
+.nf-holiday-bear-card .nf-gifts-image-views {justify-content:center;margin:12px 0 0;}
+.nf-holiday-bear-card .nf-gifts-image-views button {display:grid;gap:4px;width:94px;min-height:44px;}
+.nf-holiday-bear-card .nf-gifts-image-views .nf-holiday-bear-photo {width:100%;max-width:80px;margin:auto;}
+.nf-bear-option-choices {margin:6px 0 12px}
+.nf-bear-option-choices > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nf-bear-option-choices button {display:grid;justify-items:center;gap:6px;padding:6px;min-width:0}
+.nf-bear-option-choices button .nf-holiday-bear-photo {max-width:102px;}
+.nf-bear-color-choices > div {grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}
+.nf-bear-option-photo {width:min(100%,60px);aspect-ratio:1;background-size:600% 900%;background-repeat:no-repeat;border-radius:6px;background-color:white;}
+.nf-holiday-bear-card .nf-gifts-primary:disabled {opacity:.65;cursor:not-allowed;}
+@media(max-width:680px){.nf-holiday-bear-main{max-width:240px}.nf-bear-option-choices button{min-height:52px}}
