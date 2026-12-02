@@ -120,6 +120,9 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
   const [mode, setMode] = useState(autoScan?"scan":query ? (scanned?"result":"search") : "");
   const [message, setMessage] = useState("");
   const [scanMethod,setScanMethod]=useState("text");
+  const [scanAttempt,setScanAttempt]=useState(0);
+  const [detectedLot,setDetectedLot]=useState("");
+  const confirmRef=useRef(null);
   const [manualCode,setManualCode]=useState("");
   const [manualBusy,setManualBusy]=useState(false);
   const video = useRef(null);
@@ -170,7 +173,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       if(element)element.srcObject=null;
       trackRef.current=null;
     };
-    setTorchAvailable(false);setTorchOn(false);
+    setTorchAvailable(false);setTorchOn(false);setDetectedLot("");
+    confirmRef.current=null;
     (async()=>{
       const device=cameraId?{deviceId:{exact:cameraId}}:{facingMode:{ideal:"environment"}};
       try{
@@ -179,6 +183,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         if(!valid()){stop();return;}
         const track=stream.getVideoTracks()[0];
         trackRef.current=track;
+        track.addEventListener("ended",()=>{if(valid()&&!found){stop();setMode("idle");setMessage("Camera disconnected. Tap Try scanner again.");}},{once:true});
         await focusCamera(track);
         if(!valid()){stop();return;}
         setTorchAvailable(Boolean(track.getCapabilities?.()?.torch));
@@ -203,28 +208,33 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
             if(valid()){stop();setMode("idle");setMessage("Text reader unavailable. Try the barcode or enter the lot number.");}
             return;
           }
-          let lastCode=null,lastSeen=0,reads=0;
+          let lastCode=null,lastSeen=0,reads=0,failures=0;
+          const accept=async(code)=>{
+            if(!valid()||found)return;
+            found=true;confirmRef.current=null;stop();setDetectedLot("");
+            try{await lookupCode(code,valid);}
+            catch(error){if(valid()){setMode("idle");setMessage(error.message||"Could not verify this lot.");}}
+          };
+          confirmRef.current=accept;
           setMessage("Center the printed NF lot number in the box.");
           const read=async()=>{
             if(!valid()||found||!ocrWorker)return;
             try{
               const code=await readPrintedLot(ocrWorker,element,{video:true,variant:frame++});
               if(!valid()||found)return;
+              failures=0;
               if(code){
                 const now=Date.now();
-                reads=code===lastCode&&now-lastSeen<8000?reads+1:1;
-                lastCode=code;lastSeen=now;
+                reads=code===lastCode&&now-lastSeen<15000?reads+1:1;
+                lastCode=code;lastSeen=now;setDetectedLot(code);
                 setMessage("Reading "+code+"…");
-                if(reads>=2){
-                  found=true;stop();
-                  try{await lookupCode(code,valid);}
-                  catch(error){if(valid()){setMode("idle");setMessage(error.message||"Could not verify this lot.");}}
-                  return;
-                }
-              }else if(Date.now()-lastSeen>8000){lastCode=null;reads=0;setMessage("Center the printed NF lot number in the box.");}
+                if(reads>=2){await accept(code);return;}
+              }else if(Date.now()-lastSeen>15000){lastCode=null;reads=0;setDetectedLot("");setMessage("Center the printed NF lot number in the box.");}
             }catch(error){
               if(!valid())return;
-              setMessage("Hold the printed number steady, or enter it manually.");
+              failures++;
+              if(failures>=2){stop();setMode("idle");setMessage("Text reader interrupted. Tap Try scanner again to restart.");return;}
+              setMessage("Recovering the text reader…");
             }
             if(valid()&&!found)timer=setTimeout(read,250);
           };
@@ -273,8 +283,14 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         if(valid()&&!found){setMode("idle");setMessage("Camera unavailable. Try again or take a barcode photo.");}
       }
     })();
-    return ()=>{disposed=true;generation.current++;stop();};
-  },[mode,cameraId,scanMethod]);
+    return ()=>{disposed=true;generation.current++;confirmRef.current=null;stop();};
+  },[mode,cameraId,scanMethod,scanAttempt]);
+  useEffect(()=>{
+    if(mode!=="scan")return;
+    const resume=()=>{if(document.visibilityState==="visible")setScanAttempt(n=>n+1);};
+    document.addEventListener("visibilitychange",resume);
+    return ()=>document.removeEventListener("visibilitychange",resume);
+  },[mode]);
   const switchCamera=()=>{
     const current=trackRef.current?.getSettings?.()?.deviceId||cameraId;
     const index=cameras.findIndex(d=>d.deviceId===current);
@@ -366,8 +382,10 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <div aria-hidden="true" style={{position:"absolute",inset:scanMethod==="text"?"36% 5%":"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}>{scanMethod==="barcode"&&<div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/>}</div>
       </div>
       <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>{scanMethod==="text"?"Point the camera at the printed lot number below the barcode (for example NF-261201-LEM-03). Center the entire number inside the box and hold steady.":"Face the label straight toward the camera. Tilt the jar slightly to remove glare, and keep both ends of the barcode visible."}</p>
-      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>{scanMethod==="text"?"Lot number scanner · v6":"Barcode backup · v6"}</p>
+      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>{scanMethod==="text"?"Lot number scanner · v7":"Barcode backup · v7"}</p>
+      {scanMethod==="text"&&detectedLot&&<div style={{padding:10,margin:"8px 0",border:"1px solid #ccc",borderRadius:8}}><p style={{margin:"0 0 8px"}}>Check the detected lot: <strong>{detectedLot}</strong></p><button type="button" className="btn solid" style={{width:"100%",minHeight:44}} onClick={()=>confirmRef.current?.(detectedLot)}>Confirm lot &amp; add</button></div>}
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>setScanAttempt(n=>n+1)}>Restart scanner</button>
         <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
         {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
         {torchAvailable&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={toggleTorch}>{torchOn?"Flashlight off":"Flashlight on"}</button>}
