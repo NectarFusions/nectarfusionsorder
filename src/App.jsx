@@ -11192,8 +11192,42 @@ html {
 
 .nf-sticky-size-switcher.nf-scroll-size-switcher {
   position:fixed !important;
-  top:var(--nf-scroll-top) !important;
+  top:var(--nf-scroll-top, 76px) !important;
+  left:50% !important;
+  transform:translateX(-50%) !important;
+  width:min(1140px, calc(100% - 24px)) !important;
   margin:0 !important;
+  z-index:105 !important;
+  box-sizing:border-box;
+}
+.nf-scroll-size-switcher .nf-sticky-size-options {
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+}
+.nf-scroll-size-switcher .nf-sticky-size-button {
+  min-width:0;
+  text-decoration:none;
+  white-space:normal;
+  text-align:center;
+}
+@media (max-width:680px) {
+  .nf-sticky-size-switcher.nf-scroll-size-switcher {
+    width:calc(100% - 12px) !important;
+    padding:5px !important;
+  }
+  .nf-scroll-size-switcher .nf-sticky-size-label {
+    display:none !important;
+  }
+  .nf-scroll-size-switcher .nf-sticky-size-button {
+    min-height:44px !important;
+    padding:4px 2px !important;
+  }
+  .nf-scroll-size-switcher .nf-sticky-size-button strong {
+    font-size:clamp(11px, 3.2vw, 14px) !important;
+    line-height:1.1;
+  }
+  .nf-scroll-size-switcher .nf-sticky-size-button span {
+    font-size:11px !important;
+  }
 }
 .nf-order-gift-links {
   display:grid;
@@ -12549,29 +12583,25 @@ export default function App() {
     });
   }, [cart, pickSize, pickType]);
 
-  // Only show the compact selector after the original order builder has scrolled away.
+  // Keep a top-level fixed size bar available while scrolling, except when the
+  // original size row is visible. Do not let the order panel's stacking context hide it.
   useLayoutEffect(() => {
-    if (!cat || marketMode || view !== "shop" || cartOpen || checkoutOpen || reviewOpen || typeInfo) {
+    if (!cat || marketMode || view !== "shop" || cartOpen || checkoutOpen || reviewOpen || typeInfo || menuOpen || accountMenuOpen) {
       setScrollSizeBar(null);
       return;
     }
-    const builder = document.querySelector(".nf-bundle-builder");
-    const panel = document.querySelector(".nf-order-panel");
-    const header = document.querySelector(".nf-modern-nav");
-    if (!builder || !panel) return;
+    const row = document.querySelector(".nf-bundle-builder .nf-size-stack");
+    if (!row) { setScrollSizeBar(null); return; }
     let frame = 0;
     const measure = () => {
-      const top = Math.max(0, header?.getBoundingClientRect().bottom || 0) + 8;
-      const rect = panel.getBoundingClientRect();
-      const inset = window.innerWidth <= 680 ? 12 : 16;
-      const left = Math.max(inset, rect.left + inset);
-      const width = Math.min(window.innerWidth - inset, rect.right - inset) - left;
-      const visible = builder.getBoundingClientRect().bottom <= top &&
-        rect.bottom > top + 130 && width > 0;
+      const header = document.querySelector(".nf-modern-nav");
+      const top = Math.max(0, Math.ceil(header?.getBoundingClientRect().bottom || 0));
+      const rect = row.getBoundingClientRect();
+      const rowVisible = rect.bottom > top && rect.top < window.innerHeight;
+      const visible = window.scrollY > 8 && !rowVisible;
       setScrollSizeBar(prev => {
         if (!visible) return prev === null ? prev : null;
-        if (prev && prev.top === top && prev.left === left && prev.width === width) return prev;
-        return { top, left, width };
+        return prev?.top === top ? prev : { top };
       });
     };
     const schedule = () => {
@@ -12582,16 +12612,15 @@ export default function App() {
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-    observer?.observe(builder);
-    observer?.observe(panel);
-    if (header) observer?.observe(header);
+    observer?.observe(row);
+    if (document.documentElement) observer?.observe(document.documentElement);
     return () => {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       observer?.disconnect();
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [cat, marketMode, view, cartOpen, checkoutOpen, reviewOpen, typeInfo, pickSize]);
+  }, [cat, marketMode, view, cartOpen, checkoutOpen, reviewOpen, typeInfo, menuOpen, accountMenuOpen, pickSize]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -15580,6 +15609,26 @@ export default function App() {
         !cartOpen && !checkoutOpen && !reviewOpen && <button type="button" aria-label={`Open cart with ${marketCartCount} items`} aria-expanded={cartOpen} onClick={()=>cartOpen?setCartOpen(false):openMarketCart()} className="nf-market-cart-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg><span>{marketCartCount}</span></button>
       ) : <>
       <Header big right={nav} />
+      {scrollSizeBar && !cartOpen && !checkoutOpen && !reviewOpen && !typeInfo && !menuOpen && !accountMenuOpen && (
+        <div className="nf-sticky-size-switcher nf-scroll-size-switcher" style={{"--nf-scroll-top": scrollSizeBar.top+"px"}}>
+          <div className="nf-sticky-size-inner">
+            <div className="nf-sticky-size-label">
+              <span>Jar Size</span><strong>{sizeOf(pickSize).label}</strong>
+            </div>
+            <div className="nf-sticky-size-options" role="group" aria-label="Choose jar size while scrolling">
+              {shopSizes.map(s => (
+                <button key={s.id} type="button" className={`nf-sticky-size-button ${pickSize === s.id ? "selected" : ""}`}
+                  aria-pressed={pickSize === s.id} onClick={() => { preserveShopScroll(); setPickSize(s.id); }}>
+                  <strong>{s.label}</strong><span>{money(s.price)}</span>
+                </button>
+              ))}
+              <a href="/bulk-honey" className="nf-sticky-size-button" onClick={(event) => handlePublicLink(event, "bulkHoney")}>
+                <strong>Half Gallon</strong><span>6 lb →</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
       <GiftsHomepageFeature
         onHoliday={() => setView("holidayGifts")}
         onBusiness={() => setView("businessGifts")}
@@ -15995,7 +16044,7 @@ export default function App() {
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={(t.id==="spun"&&!spunEnabled&&!marketScannedName)||Boolean(marketScannedLot&&t.id!==marketScannedLot.texture)} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
         </>)}
-        {(!marketMode && scrollSizeBar && !cartOpen && !checkoutOpen && !reviewOpen && !typeInfo || marketMode && marketSearching && marketShelf.length>0) && <div className={`nf-sticky-size-switcher ${marketMode ? "nf-market-size-switcher" : "nf-scroll-size-switcher"}`} style={marketMode ? undefined : {"--nf-scroll-top": scrollSizeBar.top+"px", left: scrollSizeBar.left, width: scrollSizeBar.width, boxSizing:"border-box"}}>
+        {marketMode && marketSearching && marketShelf.length>0 && <div className="nf-sticky-size-switcher nf-market-size-switcher">
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
               <span>Jar Size</span>
@@ -16007,7 +16056,7 @@ export default function App() {
               role="group"
               aria-label="Choose jar size"
             >
-              {(marketMode ? marketJarSizes.filter(s=>!marketScannedLot||s.id===marketScannedLot.sizeId) : shopSizes).map((s) => (
+              {marketJarSizes.filter(s=>!marketScannedLot||s.id===marketScannedLot.sizeId).map((s) => (
                 <button
                   key={s.id}
                   type="button"
