@@ -267,6 +267,11 @@ const holidayTin = {
   flavors: "Cinnamon, Lemon, Madagascar Vanilla, and Original Raw Michigan Honey.",
 };
 
+const tinDesignKeys = {
+  "Red Tartan": "gift-tin-red-tartan",
+  "Winter Holly": "gift-tin-winter-holly",
+  "Candy Cane Green": "gift-tin-candy-cane-green",
+};
 const tinDesignPhotos = {
   "Red Tartan": "/images/gifts/tin-red-tartan.webp",
   "Winter Holly": "/images/gifts/tin-holly-christmas.webp",
@@ -314,6 +319,8 @@ function GiftPicker({ onAddGift, giftInventory }) {
   const [bearOption, setBearOption] = useState("single");
   const pairAvailable = giftInventory?.bear6?.available && giftInventory?.bear6cranberry?.available;
   const tin = holidayTin;
+  const tinKey = tinDesignKeys[tinDesign];
+  const tinStock = giftInventory?.[tinKey];
   return (
     <section className="nf-gift-picker">
       <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
@@ -357,7 +364,15 @@ function GiftPicker({ onAddGift, giftInventory }) {
             photos={{ "2 oz glass hexagon jars": "/images/gifts/tin-glass-hexagons.webp", "2 oz plastic bears": "/images/gifts/tin-plastic-bears.webp" }}
             options={[["2 oz glass hexagon jars", "2 oz glass hexagon jars"], ["2 oz plastic bears", "2 oz plastic bears"]]}
             value={container} onChange={setContainer} /></div>}
-          {tinDesign && container && <a className="nf-gifts-primary" href={giftEmail(tin.name, `the ${tin.name} in the ${tinDesign} design with ${container} ($30 per tin with free Michigan shipping)`)}>Ask about availability</a>}
+          {tinDesign && container && (
+            <div style={{display:"grid",gap:8,marginTop:16}}>
+              <p role="status" style={{margin:0,fontSize:13}}>{tinStock?.available ? `${tinStock.remaining} available · Free Michigan shipping` : "Currently unavailable"}</p>
+              <button type="button" className="nf-gifts-primary" disabled={!tinStock?.available}
+                onClick={() => onAddGift?.(tinKey, {tinAssortment:tin.name,tinContainer:container})}>
+                {tinStock?.available ? "Add to cart · $30.00" : "Sold out"}
+              </button>
+            </div>
+          )}
         </article>
       </>}
     </section>
