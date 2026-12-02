@@ -22,14 +22,60 @@ export function extractPrintedLot(text){
   const found=[...new Set(Array.from(cleaned.matchAll(re),m=>"NF-"+m[1]+"-"+m[2]+"-"+m[3]))];
   return found.length===1?found[0]:null;
 }
+// Reuse a single OCR engine between consecutive scans. Recreating a large WASM
+// worker for every jar can exhaust mobile browser memory. Serialize operations.
+let enginePromise=null,queue=Promise.resolve(),idleTimer,leases=0;
+function deadline(promise,ms,message){
+  let timer;
+  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms);})]).finally(()=>clearTimeout(timer));
+}
+function resetEngine(expected){
+  if(!expected||enginePromise!==expected)return;
+  enginePromise=null;
+  expected.then(worker=>worker.terminate()).catch(()=>{});
+}
+function scheduleIdle(){
+  clearTimeout(idleTimer);
+  if(!leases)idleTimer=setTimeout(()=>{if(!leases)resetEngine(enginePromise);},60000);
+}
+function getEngine(){
+  if(enginePromise)return enginePromise;
+  let expired=false;
+  const pending=(async()=>{
+    const lib=await loadLibrary();
+    const root=window.location.origin+"/lot-ocr-v1";
+    const worker=await lib.createWorker("eng",1,{workerPath:root+"/worker.min.js",corePath:root,langPath:root,workerBlobURL:false});
+    if(expired){await worker.terminate();throw Error("Text reader initialization timed out");}
+    try{
+      await worker.setParameters({tessedit_pageseg_mode:"7",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789- |",preserve_interword_spaces:"1",user_defined_dpi:"300"});
+      if(expired)throw Error("Text reader initialization timed out");
+      return worker;
+    }catch(error){await worker.terminate();throw error;}
+  })();
+  const ready=deadline(pending,25000,"Text reader initialization timed out").catch(error=>{expired=true;if(enginePromise===ready)enginePromise=null;throw error;});
+  enginePromise=ready;return ready;
+}
 export async function createLotTextReader(){
-  const lib=await loadLibrary();
-  const root=window.location.origin+"/lot-ocr-v1";
-  const worker=await lib.createWorker("eng",1,{workerPath:root+"/worker.min.js",corePath:root,langPath:root,workerBlobURL:false});
-  try{
-    await worker.setParameters({tessedit_pageseg_mode:"7",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789- |",preserve_interword_spaces:"1",user_defined_dpi:"300"});
-    return worker;
-  }catch(error){await worker.terminate();throw error;}
+  clearTimeout(idleTimer);leases++;
+  try{await getEngine();}catch(error){leases--;scheduleIdle();throw error;}
+  let released=false;
+  return {
+    recognize(canvas){
+      const task=queue.then(async()=>{
+        if(released)throw Error("Scan closed");
+        const current=getEngine(),worker=await current;
+        if(released)throw Error("Scan closed");
+        try{return await deadline(worker.recognize(canvas),12000,"Text recognition timed out");}
+        catch(error){resetEngine(current);throw error;}
+      });
+      queue=task.catch(()=>{});
+      return task;
+    },
+    async terminate(){
+      if(released)return;
+      released=true;leases--;scheduleIdle();
+    }
+  };
 }
 export async function readPrintedLot(worker,source,{video=false,variant=0}={}){
   const w=video?source.videoWidth:source.naturalWidth||source.width;
@@ -41,10 +87,11 @@ export async function readPrintedLot(worker,source,{video=false,variant=0}={}){
     const vw=source.clientWidth,vh=source.clientHeight;
     if(!vw||!vh)return null;
     const scale=Math.max(vw/w,vh/h),visibleW=vw/scale,visibleH=vh/scale;
-    cw=visibleW*.90;
-    ch=visibleH*(variant%2===0?.25:.38);
+    const pass=variant%6;
+    cw=visibleW*(pass===5?.99:.94);
+    ch=visibleH*([.29,.39,.29,.29,.50,.39][pass]);
     x=(w-cw)/2;
-    y=(h-ch)/2;
+    y=(h-ch)/2+(pass===2?visibleH*.10:pass===3?-visibleH*.10:0);
   }else{
     // For a photo of the complete label, try the lower printed line as well as center.
     const center=[.50,.76,.63,.88][variant%4];
