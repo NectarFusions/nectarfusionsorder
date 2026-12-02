@@ -10,7 +10,7 @@ function decodeLinear(canvas, context, curved=false) {
   const data=context.getImageData(0,0,w,h).data;
   const reader=new Code128Reader();
   const hints=new Map([[DecodeHintType.TRY_HARDER,true]]);
-  for(const fraction of curved?[.5,.38,.62,.25,.75]:[.5,.32,.68,.18,.82]){
+  for(const fraction of curved?[.5,.38,.62,.25,.75,.88]:[.5,.32,.68,.18,.82,.75,.88]){
     const y=Math.round((h-1)*fraction);
     const radius=Math.min(3,y,h-1-y);
     const profile=new Float32Array(w);
@@ -46,6 +46,24 @@ function decodeLinear(canvas, context, curved=false) {
       }
     }
     for(const row of profiles){
+    // Uniform scanlines also work when the jar's label is well lit but fine bars
+    // are blurred. Interpolate each row and try several global contrast levels.
+    const sorted=Array.from(row).sort((a,b)=>a-b);
+    const dark=sorted[Math.floor(w*.12)],light=sorted[Math.floor(w*.88)];
+    if(light-dark>20){
+      const scale=2,pad=Math.max(20,Math.round(w*.05))*scale;
+      for(const fraction of [.5,.42,.58]){
+        const bits=new BitArray(w*scale+2*pad);
+        const threshold=dark+(light-dark)*fraction;
+        for(let x=0;x<w*scale;x++){
+          const p=x/scale,k=Math.floor(p),v=row[k]*(1-(p-k))+row[Math.min(w-1,k+1)]*(p-k);
+          if(v<threshold)bits.set(x+pad);
+        }
+        try{return reader.decodeRow(y,bits,hints);}catch{}
+        bits.reverse();
+        try{return reader.decodeRow(y,bits,hints);}catch{}
+      }
+    }
     for(const windowSize of [Math.max(14,Math.round(w/50)),Math.max(22,Math.round(w/24))]){
       const lows=new Float32Array(w),highs=new Float32Array(w);
       for(let x=0;x<w;x++){
