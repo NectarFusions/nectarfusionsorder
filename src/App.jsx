@@ -12761,8 +12761,8 @@ export default function App() {
   const B = cat?.bundle ?? { size: "4oz", count: 3, price: 20 };
   const sizeOf = (id) =>
     cat?.sizes?.find((s) => s.id === id) ?? { id, label: id, price: 0 };
-  // Keep bear-gift SKUs out of regular infused-honey size selectors.
-  const shopSizes = (cat?.sizes ?? []).filter((size) => !GIFT_SIZE_IDS.has(size.id) && !BULK_SIZE_IDS.has(size.id));
+  // Gift products have a dedicated shopping page; never treat them as regular jar sizes.
+  const shopSizes = (cat?.sizes ?? []).filter((size) => !GIFT_SIZE_IDS.has(size.id) && !String(size.id).startsWith("gift-") && !BULK_SIZE_IDS.has(size.id));
   const typeName = (id) =>
     id === "undecided" ? "Decide in review" : TYPES.find((t) => t.id === id)?.name ?? "Regular";
 
@@ -15984,6 +15984,15 @@ export default function App() {
               </div>
             )}
           </div>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setView("holidayGifts")}
+            style={{ width: "100%", minHeight: 48, marginTop: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontWeight: 800, borderColor: "#D8C49E", background: "#FFFFFF", color: "#082C5C" }}
+          >
+            <span>Holiday Gifts</span>
+            <span aria-hidden="true">→</span>
+          </button>
         </section>
         </>}
 
@@ -16041,7 +16050,7 @@ export default function App() {
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={(t.id==="spun"&&!spunEnabled&&!marketScannedName)||Boolean(marketScannedLot&&t.id!==marketScannedLot.texture)} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
         </>)}
-        {(!marketMode || (marketSearching && marketShelf.length>0)) && <div className={`nf-sticky-size-switcher ${marketMode?"nf-market-size-switcher":""}`} >
+        {marketMode && marketSearching && marketShelf.length>0 && <div className="nf-sticky-size-switcher nf-market-size-switcher">
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
               <span>Jar Size</span>
@@ -16053,7 +16062,7 @@ export default function App() {
               role="group"
               aria-label="Choose jar size"
             >
-              {(marketMode ? marketJarSizes.filter(s=>!marketScannedLot||s.id===marketScannedLot.sizeId) : shopSizes).map((s) => (
+              {marketJarSizes.filter(s=>!marketScannedLot||s.id===marketScannedLot.sizeId).map((s) => (
                 <button
                   key={s.id}
                   type="button"
