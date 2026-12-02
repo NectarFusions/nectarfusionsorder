@@ -11190,6 +11190,11 @@ html {
   }
 }
 
+.nf-sticky-size-switcher.nf-scroll-size-switcher {
+  position:fixed !important;
+  top:var(--nf-scroll-top) !important;
+  margin:0 !important;
+}
 /* TOP PICKS — EXPLICIT ADD TO CART CTA */
 
 .nf-top-add-cart {
@@ -12398,6 +12403,7 @@ export default function App() {
   const [dockHasEntered, setDockHasEntered] = useState(false);
   const siteSearchRef = useRef(null);
   const shopScrollRestoreRef = useRef(null);
+  const [scrollSizeBar, setScrollSizeBar] = useState(null);
   const publicRouteSyncRef = useRef(false);
   const [siteSearchHelp, setSiteSearchHelp] = useState("");
   const [siteSearchOpen, setSiteSearchOpen] = useState(false);
@@ -12509,6 +12515,50 @@ export default function App() {
       behavior: "auto",
     });
   }, [cart, pickSize, pickType]);
+
+  // Only show the compact selector after the original order builder has scrolled away.
+  useLayoutEffect(() => {
+    if (!cat || marketMode || view !== "shop" || cartOpen || checkoutOpen || reviewOpen || typeInfo) {
+      setScrollSizeBar(null);
+      return;
+    }
+    const builder = document.querySelector(".nf-bundle-builder");
+    const panel = document.querySelector(".nf-order-panel");
+    const header = document.querySelector(".nf-modern-nav");
+    if (!builder || !panel) return;
+    let frame = 0;
+    const measure = () => {
+      const top = Math.max(0, header?.getBoundingClientRect().bottom || 0) + 8;
+      const rect = panel.getBoundingClientRect();
+      const inset = window.innerWidth <= 680 ? 12 : 16;
+      const left = Math.max(inset, rect.left + inset);
+      const width = Math.min(window.innerWidth - inset, rect.right - inset) - left;
+      const visible = builder.getBoundingClientRect().bottom <= top &&
+        rect.bottom > top + 130 && width > 0;
+      setScrollSizeBar(prev => {
+        if (!visible) return prev === null ? prev : null;
+        if (prev && prev.top === top && prev.left === left && prev.width === width) return prev;
+        return { top, left, width };
+      });
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => { frame = 0; measure(); });
+    };
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    observer?.observe(builder);
+    observer?.observe(panel);
+    if (header) observer?.observe(header);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [cat, marketMode, view, cartOpen, checkoutOpen, reviewOpen, typeInfo, pickSize]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -16050,7 +16100,7 @@ export default function App() {
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={(t.id==="spun"&&!spunEnabled&&!marketScannedName)||Boolean(marketScannedLot&&t.id!==marketScannedLot.texture)} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
         </>)}
-        {marketMode && marketSearching && marketShelf.length>0 && <div className="nf-sticky-size-switcher nf-market-size-switcher">
+        {(!marketMode && scrollSizeBar && !cartOpen && !checkoutOpen && !reviewOpen && !typeInfo || marketMode && marketSearching && marketShelf.length>0) && <div className={`nf-sticky-size-switcher ${marketMode ? "nf-market-size-switcher" : "nf-scroll-size-switcher"}`} style={marketMode ? undefined : {"--nf-scroll-top": scrollSizeBar.top+"px", left: scrollSizeBar.left, width: scrollSizeBar.width, boxSizing:"border-box"}}>
           <div className="nf-sticky-size-inner">
             <div className="nf-sticky-size-label">
               <span>Jar Size</span>
@@ -16062,7 +16112,7 @@ export default function App() {
               role="group"
               aria-label="Choose jar size"
             >
-              {marketJarSizes.filter(s=>!marketScannedLot||s.id===marketScannedLot.sizeId).map((s) => (
+              {(marketMode ? marketJarSizes.filter(s=>!marketScannedLot||s.id===marketScannedLot.sizeId) : shopSizes).map((s) => (
                 <button
                   key={s.id}
                   type="button"
