@@ -2,6 +2,32 @@ import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { BarcodeFormat, DecodeHintType, Code128Reader, BitArray } from "@zxing/library";
 
+// Load a separate ZBar decoder only when a shopper uses the camera.
+// All frame processing stays on the device.
+let zbarModule;
+function loadZbar(){return zbarModule ||= import("@undecaf/zbar-wasm");}
+async function decodeZbar(source, variant=0){
+  const {scanImageData}=await loadZbar();
+  const w=source.width,h=source.height;
+  if(!w||!h)return null;
+  const c=document.createElement("canvas");
+  // Preserve quiet zones, and upscale the original luminance without thresholding.
+  const crop=variant%3===0?.84:variant%3===1?.96:1;
+  const width=Math.round(w*crop),height=Math.max(1,Math.round(h*(variant%2===0?.64:.94)));
+  const scale=Math.min(2,1800/width),pad=Math.round(width*scale*.06);
+  c.width=Math.round(width*scale)+2*pad;
+  c.height=Math.round(height*scale);
+  const ctx=c.getContext("2d",{willReadFrequently:true});
+  if(!ctx)return null;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(source,(w-width)/2,(h-height)/2,width,height,pad,0,c.width-2*pad,c.height);
+  const symbols=await scanImageData(ctx.getImageData(0,0,c.width,c.height));
+  const codes=[...new Set(symbols.filter(x=>x.type===128||/CODE.?128/i.test(x.typeName||"")).map(x=>x.decode()).filter(Boolean))];
+  // Never select a random product if multiple labels are present.
+  return codes.length===1?{getBarcodeFormat:()=>BarcodeFormat.CODE_128,getText:()=>codes[0]}:null;
+}
+
 // A second Code 128 decoder bypasses the generic image thresholding pipeline.
 // Average a few rows to suppress sensor noise, then use local contrast to find bars.
 function decodeLinear(canvas, context, curved=false) {
@@ -164,6 +190,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         await element.play();
         if(!valid()){stop();return;}
         let frame=0;
+        loadZbar().catch(()=>{});
         let nativeDetector=null;
         try{if(typeof globalThis.BarcodeDetector==="function")nativeDetector=new globalThis.BarcodeDetector({formats:["code_128"]});}catch{}
         setMessage("Looking for a Code 128 lot barcode…");
@@ -185,10 +212,11 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
             context.drawImage(element,x,y,cw,ch,0,0,outW,outH);
             try{
               let result=null;
-              try{result=reader.decodeFromCanvas(canvas);}catch{}
+              try{result=await decodeZbar(canvas,variant);}catch{}
+              if(!valid()||found)return;
+              if(!result)try{result=reader.decodeFromCanvas(canvas);}catch{}
               if(!result && nativeDetector){try{const hits=await nativeDetector.detect(canvas);const hit=hits.find(h=>h.format==="code_128"&&h.rawValue);if(hit)result={getBarcodeFormat:()=>BarcodeFormat.CODE_128,getText:()=>hit.rawValue};}catch{}}
-              if(!result && variant%2===0)result=decodeLinear(canvas,context);
-              if(!result && variant===4)result=decodeLinear(canvas,context,true);
+              if(!result && variant===4)result=decodeLinear(canvas,context);
               if(!valid()||found)return;
               if(result?.getBarcodeFormat()===BarcodeFormat.CODE_128){
                 found=true;stop();
@@ -239,7 +267,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
           const scale=Math.min(1,2600/width);
           canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
           context.drawImage(image,0,(image.naturalHeight-height)/2,width,height,0,0,canvas.width,canvas.height);
-          try{result=reader.decodeFromCanvas(canvas);}catch{}
+          for(let v=0;v<3&&!result&&valid();v++){try{result=await decodeZbar(canvas,v);}catch{}}
+          if(!result)try{result=reader.decodeFromCanvas(canvas);}catch{}
           if(!result)result=decodeLinear(canvas,context);
           if(!result)result=decodeLinear(canvas,context,true);
         }
@@ -282,7 +311,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <div aria-hidden="true" style={{position:"absolute",inset:"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}><div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/></div>
       </div>
       <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Face the label straight toward the camera. Tilt the jar slightly to remove glare, and keep both ends of the barcode visible.</p>
-      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>Code 128 scanner · v4</p>
+      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>Code 128 scanner · v5</p>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
         {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
