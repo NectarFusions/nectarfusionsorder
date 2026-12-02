@@ -412,10 +412,9 @@ export function GiftsHomepageFeature({ onHoliday, onBusiness }) {
       <div className="nf-gifts-home-copy">
         <div className="nf-gifts-eyebrow">The NectarFusions gift collection · Holiday 2026</div>
         <h2 id="nf-gift-home-heading">A little honey.<br /><em>A lot of happiness.</em></h2>
-        <p>Shop Michigan honey in giftable glass bears and $30 holiday tins. Each tin includes a wooden honey dipper and free Michigan shipping.</p>
         <div className="nf-gifts-home-actions">
-          <button type="button" className="nf-gifts-primary" onClick={onHoliday}>Explore Holiday Gifts →</button>
-          <button type="button" className="nf-gifts-quiet" onClick={onBusiness}>Business & Private Label</button>
+          <button type="button" className="nf-gifts-primary" onClick={onHoliday}>Gifts</button>
+          <button type="button" className="nf-gifts-quiet" onClick={onBusiness}>White Labels</button>
         </div>
       </div>
       <img src="/images/gifts/holiday-gift-banner.webp" alt="Two glass honey bears and a wooden dipper nestled in a red and white holiday gift box" />
