@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "indexnow": "node scripts/submit-indexnow.mjs"
+    "indexnow": "node scripts/submit-indexnow.mjs",
+    "prebuild": "node scripts/prepare-lot-ocr.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.3",
