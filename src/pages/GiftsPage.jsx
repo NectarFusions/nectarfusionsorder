@@ -64,49 +64,47 @@ function GiftTabs({ mode }) {
   );
 }
 
-// Product and option photographs supplied by NectarFusions, combined into a lightweight preview sheet.
-const bearPhotoSheet = "/images/gifts/holiday-bear-options.avif";
-const bearOptions = {
-  mug: [["Red",0],["Green",1]],
-  bow: [["White",0],["Gold",1],["Red",2],["Green",3]],
-  ribbon: [["Red",4],["Gold",5]],
+// Use the original individual product photographs, not a cropped contact sheet.
+const bearPhotos = {
+  Red: {front:"/images/gifts/bear13-red-front.webp",back:"/images/gifts/bear13-red-back.webp"},
+  Green: {front:"/images/gifts/bear13-green-front.webp",back:"/images/gifts/bear13-green-back.webp"},
 };
-function BearPhoto({mug,back=false,className="",label}) {
-  return <div role="img" aria-label={label || `${mug} mug gift, ${back?"back":"front"} view`}
-    className={`nf-holiday-bear-photo ${className}`}
-    style={{backgroundImage:`url(${bearPhotoSheet})`,backgroundPosition:`${mug==="Green"?100:0}% ${back?80:0}%`}}/>;
-}
+const bearColors = {White:"#F7F3E9",Gold:"#C6A052",Red:"#B81D32",Green:"#086D43"};
 function HolidayBearCard({onAddGift,giftInventory}) {
-  const [mug,setMug] = useState("");
-  const [bow,setBow] = useState("");
-  const [ribbon,setRibbon] = useState("");
-  const [back,setBack] = useState(false);
+  const [mug,setMug] = useState("Red");
+  const [bow,setBow] = useState("White");
+  const [ribbon,setRibbon] = useState("Red");
+  const [angle,setAngle] = useState("front");
   const stock=giftInventory?.bear13;
   const ready=Boolean(mug && bow && ribbon && stock?.available && Number(stock.price)===35);
-  const displayMug=mug || "Red";
+  const chooseMug=color=>{setMug(color);setAngle("front");};
   return <article className="nf-gifts-featured-card nf-holiday-bear-card">
-    <div className="nf-gifts-featured-media">
-      <BearPhoto mug={displayMug} back={back} className="nf-holiday-bear-main"/>
-      <div className="nf-gifts-image-views" role="group" aria-label="Gift photo angles">
-        {[false,true].map(angle=><button key={String(angle)} type="button" aria-pressed={back===angle} className={back===angle?"selected":""} onClick={()=>setBack(angle)}><BearPhoto mug={displayMug} back={angle}/><span>{angle?"Back view":"Front view"}</span></button>)}
+    <div className="nf-bear-gallery">
+      <div className="nf-bear-main-image">
+        <img src={bearPhotos[mug][angle]} alt={`13 oz raw Michigan honey bear in a ${mug.toLowerCase()} holiday mug, ${angle} view`} width="1056" height="1408" decoding="async"/>
       </div>
+      <div className="nf-bear-angle-toggle" role="group" aria-label="Product photo view">
+        {["front","back"].map(view=><button key={view} type="button" aria-pressed={angle===view} onClick={()=>setAngle(view)}>{view==="front"?"Front view":"Back view"}</button>)}
+      </div>
+      <p className="nf-bear-photo-caption">Product photos show example wrapping. Your chosen bow and ribbon colors will be used.</p>
     </div>
-    <div className="nf-gifts-featured-copy">
+    <div className="nf-gifts-featured-copy nf-bear-purchase">
       <h3>13 oz Holiday Bear Gift Set</h3>
       <strong className="nf-gifts-price">$35.00</strong>
-      <p>Raw Michigan honey in a glass bear, nestled in a festive mug and wrapped with your choice of bow and ribbon. Ready to gift.</p>
-      <fieldset className="nf-gift-choices nf-bear-option-choices">
+      <p className="nf-bear-description">Raw Michigan honey in a glass bear, tucked into a festive mug and beautifully wrapped. Ready to gift.</p>
+      <fieldset className="nf-gift-choices nf-bear-options nf-bear-mug-options">
         <legend>Choose your mug</legend>
-        <div>{bearOptions.mug.map(([color])=><button key={color} type="button" aria-pressed={mug===color} onClick={()=>{setMug(color);setBack(false);}}><BearPhoto mug={color}/><span>{color} mug</span></button>)}</div>
+        <div>{["Red","Green"].map(color=><button key={color} type="button" aria-pressed={mug===color} onClick={()=>chooseMug(color)}><img src={bearPhotos[color].front} alt="" width="1056" height="1408" loading="lazy"/><span>{color} mug</span></button>)}</div>
       </fieldset>
-      {[["bow","Choose your bow",bow,setBow],["ribbon","Choose your ribbon",ribbon,setRibbon]].map(([kind,heading,value,setValue])=><fieldset key={kind} className="nf-gift-choices nf-bear-option-choices nf-bear-color-choices">
-        <legend>{heading}</legend><div>{bearOptions[kind].map(([color,index])=><button key={color} type="button" aria-pressed={value===color} onClick={()=>setValue(color)}><span aria-hidden="true" className="nf-bear-option-photo" style={{backgroundImage:`url(${bearPhotoSheet})`,backgroundPosition:`${index*20}% 100%`}}/><span>{color}</span></button>)}</div>
+      {[["bow","Choose your bow",["White","Gold","Red","Green"],bow,setBow],["ribbon","Choose your ribbon",["Red","Gold"],ribbon,setRibbon]].map(([kind,heading,options,value,setValue])=><fieldset key={kind} className={`nf-gift-choices nf-bear-options nf-bear-swatches nf-bear-${kind}-options`}>
+        <legend>{heading}</legend><div>{options.map(color=><button key={color} type="button" aria-pressed={value===color} onClick={()=>setValue(color)}><span aria-hidden="true" className="nf-bear-swatch" style={{backgroundColor:bearColors[color]}}/><span>{color}</span></button>)}</div>
       </fieldset>)}
-      <small>Photos show example wrapping; your selected colors will be used.</small>
-      <button type="button" className="nf-gifts-primary" disabled={!ready} onClick={()=>onAddGift?.("bear13",{bearMug:mug,bearBow:bow,bearRibbon:ribbon})}>
-        {!stock?.available?"Currently unavailable":!ready?"Choose your mug, bow and ribbon":"Add to cart · $35.00"}
-      </button>
-      {stock?.available&&<small className="nf-gifts-stock-note">{stock.remaining} available</small>}
+      <div className="nf-bear-buy">
+        <button type="button" className="nf-gifts-primary" disabled={!ready} onClick={()=>onAddGift?.("bear13",{bearMug:mug,bearBow:bow,bearRibbon:ribbon})}>
+          {!stock?.available?"Currently unavailable":!ready?"Price unavailable":"Add to cart · $35.00"}
+        </button>
+        {stock?.available&&<small className="nf-gifts-stock-note">{stock.remaining} available</small>}
+      </div>
     </div>
   </article>;
 }
