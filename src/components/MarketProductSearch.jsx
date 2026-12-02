@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { BarcodeFormat, DecodeHintType, Code128Reader, BitArray } from "@zxing/library";
+import { createLotTextReader, readPrintedLot } from "./MarketLotTextReader";
 
 // Load a separate ZBar decoder only when a shopper uses the camera.
 // All frame processing stays on the device.
@@ -118,6 +119,7 @@ function decodeLinear(canvas, context, curved=false) {
 export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status, giftScanOnly=false, autoScan=false, onGifts }) {
   const [mode, setMode] = useState(autoScan?"scan":query ? (scanned?"result":"search") : "");
   const [message, setMessage] = useState("");
+  const [scanMethod,setScanMethod]=useState("text");
   const [manualCode,setManualCode]=useState("");
   const [manualBusy,setManualBusy]=useState(false);
   const video = useRef(null);
@@ -157,12 +159,13 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
   }
   useEffect(() => {
     if(mode!=="scan")return;
-    let disposed=false,found=false,stream,timer;
+    let disposed=false,found=false,stream,timer,ocrWorker;
     const run=++generation.current;
     const element=video.current;
     const valid=()=>!disposed&&generation.current===run;
     const stop=()=>{
       clearTimeout(timer);
+      if(ocrWorker){const worker=ocrWorker;ocrWorker=null;worker.terminate().catch(()=>{});}
       stream?.getTracks().forEach(t=>t.stop());
       if(element)element.srcObject=null;
       trackRef.current=null;
@@ -190,6 +193,43 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         await element.play();
         if(!valid()){stop();return;}
         let frame=0;
+        if(scanMethod==="text"){
+          setMessage("Starting lot number reader…");
+          try{
+            const worker=await createLotTextReader();
+            if(!valid()){await worker.terminate();return;}
+            ocrWorker=worker;
+          }catch(error){
+            if(valid()){stop();setMode("idle");setMessage("Text reader unavailable. Try the barcode or enter the lot number.");}
+            return;
+          }
+          let lastCode=null,lastSeen=0,reads=0;
+          setMessage("Center the printed NF lot number in the box.");
+          const read=async()=>{
+            if(!valid()||found||!ocrWorker)return;
+            try{
+              const code=await readPrintedLot(ocrWorker,element,{video:true,variant:frame++});
+              if(!valid()||found)return;
+              if(code){
+                const now=Date.now();
+                reads=code===lastCode&&now-lastSeen<8000?reads+1:1;
+                lastCode=code;lastSeen=now;
+                setMessage("Reading "+code+"…");
+                if(reads>=2){
+                  found=true;stop();
+                  try{await lookupCode(code,valid);}
+                  catch(error){if(valid()){setMode("idle");setMessage(error.message||"Could not verify this lot.");}}
+                  return;
+                }
+              }else if(Date.now()-lastSeen>8000){lastCode=null;reads=0;setMessage("Center the printed NF lot number in the box.");}
+            }catch(error){
+              if(!valid())return;
+              setMessage("Hold the printed number steady, or enter it manually.");
+            }
+            if(valid()&&!found)timer=setTimeout(read,250);
+          };
+          read();return;
+        }
         loadZbar().catch(()=>{});
         let nativeDetector=null;
         try{if(typeof globalThis.BarcodeDetector==="function")nativeDetector=new globalThis.BarcodeDetector({formats:["code_128"]});}catch{}
@@ -234,7 +274,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       }
     })();
     return ()=>{disposed=true;generation.current++;stop();};
-  },[mode,cameraId]);
+  },[mode,cameraId,scanMethod]);
   const switchCamera=()=>{
     const current=trackRef.current?.getSettings?.()?.deviceId||cameraId;
     const index=cameras.findIndex(d=>d.deviceId===current);
@@ -250,8 +290,23 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     const run=++generation.current;
     const valid=()=>generation.current===run;
     const url=URL.createObjectURL(file);
-    setMode("photo");setMessage("Reading barcode photo…");
+    setMode("photo");setMessage(scanMethod==="text"?"Reading lot number photo…":"Reading barcode photo…");
+    let photoWorker;
     try{
+      if(scanMethod==="text"){
+        photoWorker=await createLotTextReader();
+        const image=new Image();image.src=url;await image.decode();
+        const counts=new Map();
+        for(let variant=0;variant<4&&valid();variant++){
+          const code=await readPrintedLot(photoWorker,image,{variant});
+          if(!code)continue;
+          counts.set(code,(counts.get(code)||0)+1);
+        }
+        const codes=[...counts.keys()];
+        if(valid()&&codes.length===1){setManualCode(codes[0]);setMode("manual");setMessage("Confirm the printed lot number, then tap Find product.");return;}
+        if(!valid())return;
+        throw Error("Could not read a unique printed lot number.");
+      }
       const reader=readerForLots();
       let result=null;
       try{result=await reader.decodeFromImageUrl(url);}catch{}
@@ -276,8 +331,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       if(!result)throw Error("Barcode not decoded");
       await lookupLot(result,valid);
     }
-    catch(error){if(valid()){setMode("idle");setMessage("Could not read or verify this barcode. Keep the bars sharp and fully visible, then try again.");}}
-    finally{URL.revokeObjectURL(url);}
+    catch(error){if(valid()){setMode("idle");setMessage(scanMethod==="text"?"Could not read the printed lot number. Center the text and try again.":"Could not read or verify this barcode. Keep the bars sharp and fully visible, then try again.");}}
+    finally{if(photoWorker)await photoWorker.terminate().catch(()=>{});URL.revokeObjectURL(url);}
   };
   const submitManual=async(e)=>{
     e.preventDefault();
@@ -304,23 +359,24 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5C10 7 12 8 12 8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5C14 7 12 8 12 8Z"/></svg><span>Holiday Gift Sets</span>
       </button>}
     </div>}
-    <input ref={photo} type="file" accept="image/*" capture="environment" onChange={readPhoto} style={{display:"none"}} aria-label="Take a photo of the printed lot barcode"/>
+    <input ref={photo} type="file" accept="image/*" capture="environment" onChange={readPhoto} style={{display:"none"}} aria-label="Take a photo of the printed lot number or barcode"/>
     {mode==="scan" && <div style={{marginTop:12}}>
       <div style={{position:"relative",width:"100%",aspectRatio:"2.4 / 1",overflow:"hidden",borderRadius:12,background:"#171717",isolation:"isolate"}}>
         <video ref={video} autoPlay muted playsInline onClick={()=>focusCamera(trackRef.current)} style={{display:"block",width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",borderRadius:0}}/>
-        <div aria-hidden="true" style={{position:"absolute",inset:"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}><div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/></div>
+        <div aria-hidden="true" style={{position:"absolute",inset:scanMethod==="text"?"36% 5%":"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}>{scanMethod==="barcode"&&<div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/>}</div>
       </div>
-      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>Face the label straight toward the camera. Tilt the jar slightly to remove glare, and keep both ends of the barcode visible.</p>
-      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>Code 128 scanner · v5</p>
+      <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>{scanMethod==="text"?"Point the camera at the printed lot number below the barcode (for example NF-261201-LEM-03). Center the entire number inside the box and hold steady.":"Face the label straight toward the camera. Tilt the jar slightly to remove glare, and keep both ends of the barcode visible."}</p>
+      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>{scanMethod==="text"?"Lot number scanner · v6":"Barcode backup · v6"}</p>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
         {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
         {torchAvailable&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={toggleTorch}>{torchOn?"Flashlight off":"Flashlight on"}</button>}
-        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={takePhoto}>Take barcode photo</button>
+        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>{setScanMethod(m=>m==="text"?"barcode":"text");setMessage("");}}>{scanMethod==="text"?"Scan barcode instead":"Read printed lot instead"}</button>
+        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={takePhoto}>Take label photo</button>
         <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>{setMode("manual");setMessage("");}}>Enter lot number</button>
       </div>
     </div>}
-    {(mode==="idle"||mode==="photo")&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="btn" type="button" onClick={()=>{generation.current++;setMode("scan");setMessage("");}}>Try scanner again</button><button className="btn ghost" type="button" onClick={takePhoto}>Take barcode photo</button></div>}
+    {(mode==="idle"||mode==="photo")&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="btn" type="button" onClick={()=>{generation.current++;setMode("scan");setMessage("");}}>Try scanner again</button><button className="btn ghost" type="button" onClick={takePhoto}>Take label photo</button><button className="btn ghost" type="button" onClick={()=>{setScanMethod(m=>m==="text"?"barcode":"text");setMode("scan");setMessage("");}}>{scanMethod==="text"?"Scan barcode instead":"Read printed lot instead"}</button></div>}
     {mode==="idle"&&<button type="button" className="btn ghost" onClick={()=>{setMode("manual");setMessage("");}}>Enter lot number</button>}
     {mode==="manual"&&<form onSubmit={submitManual} style={{marginTop:12}}><label htmlFor="nf-manual-lot">Enter the lot number printed below the barcode</label><input id="nf-manual-lot" value={manualCode} onChange={e=>setManualCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="NF-261201-LEM-03" style={{width:"100%",boxSizing:"border-box",padding:12,fontSize:16,margin:"8px 0",border:"1px solid #D7C8B4",borderRadius:9}}/><button type="submit" className="btn solid" disabled={manualBusy||!manualCode.trim()} style={{width:"100%",minHeight:44}}>{manualBusy?"Checking…":"Find product"}</button><button className="btn ghost" type="button" onClick={()=>{generation.current++;setMode("scan");setManualBusy(false);setMessage("");}}>Back to scanner</button></form>}
     {mode==="result"&&<p style={{fontSize:14,margin:"12px 0 0"}}><strong>Scanned:</strong> {query}</p>}
