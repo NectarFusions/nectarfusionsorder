@@ -62,6 +62,12 @@ const GIFT_VARIANTS = [
   { key: "bear6cranberry", sizeId: "gift-bear-6oz", flavorName: "wild cranberry" },
 ];
 const GIFT_SIZE_IDS = new Set(GIFT_VARIANTS.map((item) => item.sizeId));
+const TIN_VARIANTS = [
+  { key: "gift-tin-red-tartan", sizeId: "gift-tin-red-tartan", flavorName: "original" },
+  { key: "gift-tin-winter-holly", sizeId: "gift-tin-winter-holly", flavorName: "original" },
+  { key: "gift-tin-candy-cane-green", sizeId: "gift-tin-candy-cane-green", flavorName: "original" },
+];
+const TIN_SIZE_IDS = new Set(TIN_VARIANTS.map(item => item.sizeId));
 // nf-6lb-only-top5-shared-pool-v1: Half-gallons only. Infused flavor choices
 // share ONE counted 3-jar SKU through the checkout-only inactive flavor.
 const BULK_SKUS = [
@@ -12890,6 +12896,11 @@ export default function App() {
       const row = flavor.stock?.[`${sizeId}:regular`];
       return row?.in_stock === true && Number.isInteger(row.on_hand) && row.on_hand > 0;
     }
+    if (TIN_SIZE_IDS.has(sizeId)) {
+      const row = flavor.stock?.[`${sizeId}:regular`];
+      return type === "regular" && String(flavor.name).trim().toLowerCase() === "original" &&
+        row?.in_stock === true && row.on_hand != null && Number.isInteger(Number(row.on_hand)) && Number(row.on_hand) > 0;
+    }
     if (GIFT_SIZE_IDS.has(sizeId)) {
       if (type !== "regular" || !isAllowedGiftFlavor(sizeId, flavor.name)) return false;
       const stockRow = flavor.stock?.[`${sizeId}:regular`];
@@ -12967,6 +12978,11 @@ export default function App() {
       if (type !== "regular" || !isAllowedBulkFlavor(sizeId, flavor?.name)) return 0;
       const row = flavor?.stock?.[`${sizeId}:regular`];
       return row?.in_stock === true && Number.isInteger(row.on_hand) ? Math.max(0, row.on_hand) : 0;
+    }
+    if (TIN_SIZE_IDS.has(sizeId)) {
+      const row = flavor?.stock?.[`${sizeId}:regular`];
+      return type === "regular" && String(flavor?.name || "").trim().toLowerCase() === "original" &&
+        row?.in_stock === true && row.on_hand != null && Number.isInteger(Number(row.on_hand)) ? Math.max(0, Number(row.on_hand)) : 0;
     }
     if (GIFT_SIZE_IDS.has(sizeId)) {
       if (!isAllowedGiftFlavor(sizeId, flavor?.name)) return 0;
@@ -13209,7 +13225,7 @@ export default function App() {
   };
 
   const giftInventory = (() => {
-    return Object.fromEntries(GIFT_VARIANTS.map(({ key, sizeId, flavorName }) => {
+    return Object.fromEntries([...GIFT_VARIANTS, ...TIN_VARIANTS].map(({ key, sizeId, flavorName }) => {
       const size = cat?.sizes?.find((s) => s.id === sizeId);
       const flavor = cat?.flavors?.find(
         (f) => f.active !== false && String(f.name).trim().toLowerCase() === flavorName
@@ -13220,7 +13236,7 @@ export default function App() {
       ).reduce((total, item) => total + item.qty, 0);
       // A numeric count is mandatory for gifts; NULL is never treated as unlimited.
       const onHand = stock?.on_hand;
-      const counted = typeof onHand === "number" && Number.isInteger(onHand) && onHand >= 0;
+      const counted = onHand != null && Number.isInteger(Number(onHand)) && Number(onHand) >= 0;
       const available = Boolean(size && flavor && stock?.in_stock === true && counted && onHand > remainingInCart);
       return [key, {
         available,
@@ -13258,8 +13274,9 @@ export default function App() {
       if (!giftInventory.bear6.available || !giftInventory.bear6cranberry.available) return;
       setCart((lines) => changeBearPair(lines, 1));
     } else {
-    const gift = GIFT_VARIANTS.find((variant) => variant.key === giftKey);
+    const gift = [...GIFT_VARIANTS, ...TIN_VARIANTS].find((variant) => variant.key === giftKey);
     if (!gift || !giftInventory[giftKey]?.available) return;
+    if (TIN_SIZE_IDS.has(gift.sizeId) && (giftOptions?.tinAssortment !== "Holiday Honey Assortment" || !["2 oz glass hexagon jars", "2 oz plastic bears"].includes(giftOptions?.tinContainer))) return;
     if (giftOptions?.giftWrap === true && (!giftOptions.boxed || giftOptions.giftTag) && !giftTagIsValid(giftOptions?.giftTag)) {
       setErr("Enter a personalized tag of one to five words before adding your gift.");
       return;
@@ -13323,7 +13340,7 @@ export default function App() {
   const chooseCartItemType = (index, nextType) => {
     const item = cart[index];
     if (!item) return;
-    if (GIFT_SIZE_IDS.has(item.size_id) || BULK_SIZE_IDS.has(item.size_id)) return; // dedicated SKUs are regular texture only
+    if (GIFT_SIZE_IDS.has(item.size_id) || TIN_SIZE_IDS.has(item.size_id) || BULK_SIZE_IDS.has(item.size_id)) return; // dedicated SKUs are regular texture only
 
     if (nextType === "spun" && !spunEnabled) {
       setTypeNotice(spunUnavailableMessage);
@@ -13387,7 +13404,7 @@ export default function App() {
   const zone = cat?.zones?.find((z) => z.zips.includes(zip.trim()));
   const subZone = cat?.zones?.find((z) => z.zips.includes(subZip.trim()));
   const outOfArea = method === "delivery" && zip.trim().length === 5 && !zone;
-  const shipsFree = !!cat && (cart.some((item) => item.boxed || item.pairRole) || price.sub >= cat.shipFreeOver);
+  const shipsFree = !!cat && (cart.some((item) => item.boxed || item.pairRole || TIN_SIZE_IDS.has(item.size_id)) || price.sub >= cat.shipFreeOver);
   const toShip = cat ? Math.max(0, cat.shipFreeOver - price.sub) : 0;
   const shippingZipValid = /^(48|49)\d{3}$/.test(zip.trim());
   const shipFee = cat && !shipsFree ? cat.shipFlatFee : 0;
@@ -13667,7 +13684,9 @@ export default function App() {
     .map((line) => `BULK INFUSED FLAVOR: ${line.qty} x 6 lb half-gallon, ${line.bulkFlavorName}.`)
     .join("\n");
   const marketCheckoutNote = marketMode && marketEntry && method === "market" && slot?.kind === "market" && slot.m.id === marketEntry.id ? "[NF_IN_PERSON_MARKET]" : "";
-  const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, bulkFlavorNotes, jarReturnNotes, marketCheckoutNote].filter(Boolean).join("\n\n");
+  const tinNotes = cart.filter(item => TIN_SIZE_IDS.has(item.size_id))
+    .map(item => `HOLIDAY TIN: ${item.qty} x ${sizeOf(item.size_id).label}; ${item.tinContainer}; each includes Cinnamon, Lemon, Madagascar Vanilla, Original Raw Michigan Honey and one wooden dipper.`).join("\n");
+  const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, tinNotes, bulkFlavorNotes, jarReturnNotes, marketCheckoutNote].filter(Boolean).join("\n\n");
 
   async function submit() {
     if (hasBulkCart && method === "ship") {
@@ -13707,11 +13726,11 @@ export default function App() {
     try {
       // The DB accepts one SKU quantity per line, while packaging is saved in order notes.
       const combinedItems = Array.from(cart.reduce((map, item) => {
-        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}|${item.pairRole || ""}`;
+        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}|${item.pairRole || ""}|${item.tinAssortment || ""}|${item.tinContainer || ""}`;
         const existing = map.get(key);
         if (existing) existing.qty += item.qty;
         else map.set(key, {
-          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}), ...(item.pairRole ? { bear_pair: item.pairRole } : {}),
+          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}), ...(item.pairRole ? { bear_pair: item.pairRole } : {}), ...(item.tinAssortment ? {tin_assortment: item.tinAssortment, tin_container: item.tinContainer} : {}),
         });
         return map;
       }, new Map()).values());
@@ -16972,7 +16991,7 @@ export default function App() {
                 )}
                 <div className="nf-final-review-items">
                   {cart.map((item, index) => item.pairRole === "cranberry" ? null : (
-                    <div className="nf-final-review-item" key={giftCartVariantKey(item)}>
+                    <div className="nf-final-review-item" key={giftCartVariantKey(item)+":"+(item.tinAssortment||"")+":"+(item.tinContainer||"")}>
                       <span className="nf-final-review-dot" style={{ background: item.hex }} />
                       <div className="nf-review-item-copy">
                         <strong>{item.pairRole ? "Raw + Cranberry Bear Bundle" : item.flavor}</strong>
@@ -16981,7 +17000,7 @@ export default function App() {
                     {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                             <span className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift package · 1 dipper + 1 tag per bear"} {item.giftTag && `· Tag: “${item.giftTag}”`}</span>
                           )}
-                          {!GIFT_SIZE_IDS.has(item.size_id) && !BULK_SIZE_IDS.has(item.size_id) && (
+                          {!GIFT_SIZE_IDS.has(item.size_id) && !TIN_SIZE_IDS.has(item.size_id) && !BULK_SIZE_IDS.has(item.size_id) && (
                         <div className="nf-review-type-buttons">
                           {TYPES.map((typeOption) => {
                             const flavor = cat.flavors.find((f) => f.id === item.flavor_id);
@@ -17330,7 +17349,7 @@ export default function App() {
               </div>
 
               {marketMode&&err&&<div role="alert" className="err" style={{margin:"8px 0"}}>{err}</div>}
-              {marketMode&&<button className="btn" type="button" disabled={busy} onClick={marketHome} style={{minHeight:46,width:"100%",background:"white",color:"#30230C"}}>Add more items</button>}
+              <button className="btn" type="button" disabled={busy} onClick={marketMode ? marketHome : () => {setCartOpen(false); setCheckoutOpen(false);}} style={{minHeight:46,width:"100%",background:"white",color:"#30230C"}}>Add more items</button>
               <button
                 className="btn solid nf-guided-order-button"
                 disabled={busy || (marketMode && (!cart.length || !checkoutQuoteReady || marketStatus==="loading"))}
