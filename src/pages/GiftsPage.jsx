@@ -262,20 +262,10 @@ function GiftCards({ size, onAddGift, giftInventory }) {
   );
 }
 
-const holidayTins = [
-  {
-    name: "Cozy Christmas Tin",
-    flavors: "Espresso, Cinnamon, Original raw Michigan honey, Cocoa, and Madagascar Vanilla.",
-  },
-  {
-    name: "Tea Lover’s Tin",
-    flavors: "Elderberry, Lemon, Original raw Michigan honey, Wild Cranberry, and Cinnamon.",
-  },
-  {
-    name: "Sweet Heat Tin",
-    flavors: "Featuring Jalapeño Lime, Original raw Michigan honey, Hot Thai Chili, and Chipotle.",
-  },
-];
+const holidayTin = {
+  name: "Holiday Honey Assortment",
+  flavors: "Cinnamon, Lemon, Madagascar Vanilla, and Original Raw Michigan Honey.",
+};
 
 const tinDesignPhotos = {
   "Red Tartan": "/images/gifts/tin-red-tartan.webp",
@@ -323,7 +313,7 @@ function GiftPicker({ onAddGift, giftInventory }) {
   const [selection, setSelection] = useState("");
   const [bearOption, setBearOption] = useState("single");
   const pairAvailable = giftInventory?.bear6?.available && giftInventory?.bear6cranberry?.available;
-  const tin = holidayTins.find((item) => item.name === selection);
+  const tin = holidayTin;
   return (
     <section className="nf-gift-picker">
       <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
@@ -353,9 +343,7 @@ function GiftPicker({ onAddGift, giftInventory }) {
         ) : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
       </>}
       {category === "tins" && <>
-        <GiftChoices label="Choose a honey assortment" options={holidayTins.map(({ name }) => [name, name])}
-          value={selection} onChange={setSelection} />
-        {tin && <article className="nf-gift-tin-detail">
+        <article className="nf-gift-tin-detail">
           <h2>{tin.name}</h2>
           <strong className="nf-gifts-price">$30.00</strong>
           <p>{tin.flavors}</p>
@@ -370,7 +358,7 @@ function GiftPicker({ onAddGift, giftInventory }) {
             options={[["2 oz glass hexagon jars", "2 oz glass hexagon jars"], ["2 oz plastic bears", "2 oz plastic bears"]]}
             value={container} onChange={setContainer} /></div>}
           {tinDesign && container && <a className="nf-gifts-primary" href={giftEmail(tin.name, `the ${tin.name} in the ${tinDesign} design with ${container} ($30 per tin with free Michigan shipping)`)}>Ask about availability</a>}
-        </article>}
+        </article>
       </>}
     </section>
   );
