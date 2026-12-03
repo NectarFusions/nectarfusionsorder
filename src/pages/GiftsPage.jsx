@@ -326,16 +326,12 @@ const snowGlobeCards = [
 function SnowGlobeGift({onAddGift,giftInventory}) {
   const [globe,setGlobe]=useState("");
   const [card,setCard]=useState("");
-  const [view,setView]=useState("complete");
   const stock=giftInventory?.["gift-globe-"+globe];
   const hasStock=snowGlobeDesigns.some(([id])=>giftInventory?.["gift-globe-"+id]?.available);
   const ready=Boolean(globe&&card&&stock?.available&&Number(stock.price)===20);
   return <article className="nf-gifts-featured-card nf-holiday-bear-card nf-snow-globe-card">
     <div className="nf-bear-gallery">
-      <div className="nf-globe-main-image"><img src={view==="jar"?"/images/gifts/globe-jar.webp":"/images/gifts/globe-complete.webp"} alt={view==="jar"?"5.5 oz glass hexagon jar of honey":"Wrapped honey gift with a snow globe and holiday card"} width="1254" height="1254"/></div>
-      <div className="nf-bear-angle-toggle" role="group" aria-label="Product gallery">
-        {[["complete","Gift set"],["jar","Honey jar"]].map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}
-      </div>
+      <div className="nf-globe-main-image"><img src="/images/gifts/globe-complete.webp" alt="Complete wrapped 5.5 oz honey gift with a snow globe and holiday card" width="1254" height="1254"/></div>
       <p className="nf-bear-photo-caption">Gift photo shows the gingerbread globe and gold bow card. Choose your own designs below.</p>
     </div>
     <div className="nf-gifts-featured-copy nf-bear-purchase">
