@@ -317,6 +317,43 @@ function BearPairGallery() {
   </div>;
 }
 
+const snowGlobeDesigns = [
+  ["snowman","Snowman"],["gingerbread","Gingerbread"],["dog","Christmas Dog"],["santa","Santa"],["nutcracker","Nutcracker"],
+];
+const snowGlobeCards = [
+  ["peace","Peace","webp"],["christmas","Merry Christmas","webp"],["bright","Merry and Bright","webp"],["gold-bow","Gold Bow","jpeg"],
+];
+function SnowGlobeGift({onAddGift,giftInventory}) {
+  const [globe,setGlobe]=useState("");
+  const [card,setCard]=useState("");
+  const [view,setView]=useState("complete");
+  const stock=giftInventory?.["gift-globe-"+globe];
+  const hasStock=snowGlobeDesigns.some(([id])=>giftInventory?.["gift-globe-"+id]?.available);
+  const ready=Boolean(globe&&card&&stock?.available&&Number(stock.price)===20);
+  return <article className="nf-gifts-featured-card nf-holiday-bear-card nf-snow-globe-card">
+    <div className="nf-bear-gallery">
+      <div className="nf-globe-main-image"><img src={view==="jar"?"/images/gifts/globe-jar.webp":"/images/gifts/globe-complete.webp"} alt={view==="jar"?"5.5 oz glass hexagon jar of honey":"Wrapped honey gift with a snow globe and holiday card"} width="1254" height="1254"/></div>
+      <div className="nf-bear-angle-toggle" role="group" aria-label="Product gallery">
+        {[["complete","Gift set"],["jar","Honey jar"]].map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}
+      </div>
+      <p className="nf-bear-photo-caption">Gift photo shows the gingerbread globe and gold bow card. Choose your own designs below.</p>
+    </div>
+    <div className="nf-gifts-featured-copy nf-bear-purchase">
+      <h3>5.5 oz Snow Globe Honey Gift</h3><strong className="nf-gifts-price">$20.00</strong>
+      <div className="nf-globe-shipping">Free Michigan shipping</div>
+      <p className="nf-bear-description">One 5.5 oz glass hexagon jar of raw Michigan honey, a festive snow globe and your chosen card, beautifully wrapped and ready to gift.</p>
+      <fieldset className="nf-gift-choices nf-globe-options"><legend>Choose your snow globe</legend><div>
+        {snowGlobeDesigns.map(([id,label])=>{const item=giftInventory?.["gift-globe-"+id];return <button key={id} type="button" aria-pressed={globe===id} onClick={()=>setGlobe(id)}><img src={`/images/gifts/globe-${id}.webp`} alt="" width="1254" height="1254" loading="lazy"/><span>{label}</span>{hasStock&&!item?.available&&<small>Unavailable</small>}</button>})}
+      </div></fieldset>
+      <fieldset className="nf-gift-choices nf-globe-options"><legend>Choose your card</legend><div>
+        {snowGlobeCards.map(([id,label,ext])=><button key={id} type="button" aria-pressed={card===label} onClick={()=>setCard(label)}><img src={`/images/gifts/globe-${id}.${ext}`} alt="" width="1254" height="1254" loading="lazy"/><span>{label}</span></button>)}
+      </div></fieldset>
+      <div className="nf-bear-buy"><button type="button" className="nf-gifts-primary" disabled={!ready} onClick={()=>onAddGift?.("gift-globe-"+globe,{globeCard:card})}>{!hasStock?"Currently unavailable":!globe||!card?"Choose your globe and card":!stock?.available?"Design unavailable":ready?"Add to cart · $20.00":"Price unavailable"}</button>
+      {stock?.available&&<small className="nf-gifts-stock-note">{stock.remaining} available in selected design</small>}</div>
+    </div>
+  </article>;
+}
+
 function GiftPicker({ onAddGift, giftInventory }) {
   const [container, setContainer] = useState("");
   const [tinDesign, setTinDesign] = useState("");
@@ -331,8 +368,8 @@ function GiftPicker({ onAddGift, giftInventory }) {
     <section className="nf-gift-picker">
       <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
       <GiftChoices label="Choose a gift"
-        photos={{ bears: "/images/gifts/holiday-gift-banner.webp", tins: "/images/gifts/holiday-tin-selection.webp" }}
-        options={[[ "bears", "Holiday Bears" ], [ "tins", "Gift Tins" ]]}
+        photos={{ bears: "/images/gifts/holiday-gift-banner.webp", tins: "/images/gifts/holiday-tin-selection.webp", globes: "/images/gifts/globe-complete.webp" }}
+        options={[[ "bears", "Holiday Bears" ], [ "tins", "Gift Tins" ], ["globes", "Snow Globe Honey Gifts" ]]}
         value={category} onChange={(next) => {
           if (next !== category) { setCategory(next); setContainer(""); setTinDesign(""); setSelection(""); setBearOption("single"); }
         }} />
@@ -355,6 +392,7 @@ function GiftPicker({ onAddGift, giftInventory }) {
           </article>
         ) : selection === "bear13" ? <HolidayBearCard onAddGift={onAddGift} giftInventory={giftInventory}/> : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
       </>}
+      {category === "globes" && <SnowGlobeGift onAddGift={onAddGift} giftInventory={giftInventory}/>}
       {category === "tins" && <>
         <article className="nf-gift-tin-detail">
           <h2>{tin.name}</h2>

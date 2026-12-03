@@ -68,6 +68,10 @@ const TIN_VARIANTS = [
   { key: "gift-tin-candy-cane-green", sizeId: "gift-tin-candy-cane-green", flavorName: "original" },
 ];
 const TIN_SIZE_IDS = new Set(TIN_VARIANTS.map(item => item.sizeId));
+const GLOBE_VARIANTS = ["snowman","gingerbread","dog","santa","nutcracker"].map(id=>({key:"gift-globe-"+id,sizeId:"gift-globe-"+id,flavorName:"original"}));
+const GLOBE_SIZE_IDS = new Set(GLOBE_VARIANTS.map(item=>item.sizeId));
+const GLOBE_CARDS = ["Peace","Merry Christmas","Merry and Bright","Gold Bow"];
+const validGlobeCard = value=>GLOBE_CARDS.includes(value);
 // nf-6lb-only-top5-shared-pool-v1: Half-gallons only. Infused flavor choices
 // share ONE counted 3-jar SKU through the checkout-only inactive flavor.
 const BULK_SKUS = [
@@ -94,7 +98,7 @@ const validBearPresentation = (item) => ["Red","Green"].includes(item?.bearMug) 
 const bearPresentationKey = item => validBearPresentation(item) ? [item.bearMug,item.bearBow,item.bearRibbon].join("|") : "";
 const bearPresentationLabel = item => validBearPresentation(item) ? `${item.bearMug} mug · ${item.bearBow} bow · ${item.bearRibbon} ribbon` : "";
 const giftCartVariantKey = (item) => [
-  bearPresentationKey(item),
+  bearPresentationKey(item), item.globeCard || "",
   item.flavor_id, item.size_id, item.type, item.marketScanned?"market-scan":"standard", item.marketLotId||"",
   item.pairRole || (item.boxed ? `boxed:${giftTagText(item.giftTag)}` : item.bulkFlavorName ? `bulk:${item.bulkFlavorName}` :
     item.giftWrap === true ? `gift:${giftTagText(item.giftTag)}` : "standard"),
@@ -12901,7 +12905,7 @@ export default function App() {
       const row = flavor.stock?.[`${sizeId}:regular`];
       return row?.in_stock === true && Number.isInteger(row.on_hand) && row.on_hand > 0;
     }
-    if (TIN_SIZE_IDS.has(sizeId)) {
+    if (TIN_SIZE_IDS.has(sizeId) || GLOBE_SIZE_IDS.has(sizeId)) {
       const row = flavor.stock?.[`${sizeId}:regular`];
       return type === "regular" && String(flavor.name).trim().toLowerCase() === "original" &&
         row?.in_stock === true && row.on_hand != null && Number.isInteger(Number(row.on_hand)) && Number(row.on_hand) > 0;
@@ -12984,7 +12988,7 @@ export default function App() {
       const row = flavor?.stock?.[`${sizeId}:regular`];
       return row?.in_stock === true && Number.isInteger(row.on_hand) ? Math.max(0, row.on_hand) : 0;
     }
-    if (TIN_SIZE_IDS.has(sizeId)) {
+    if (TIN_SIZE_IDS.has(sizeId) || GLOBE_SIZE_IDS.has(sizeId)) {
       const row = flavor?.stock?.[`${sizeId}:regular`];
       return type === "regular" && String(flavor?.name || "").trim().toLowerCase() === "original" &&
         row?.in_stock === true && row.on_hand != null && Number.isInteger(Number(row.on_hand)) ? Math.max(0, Number(row.on_hand)) : 0;
@@ -13175,6 +13179,8 @@ export default function App() {
     const lot= scanned ? (marketGifts?marketBearLot:marketScannedLot) : null;
     const marketBearGift = marketMode && sizeId==="gift-bear-13oz" && giftOptions?.marketBearGift===true;
     const tin = sizeId.startsWith("gift-tin-") ? giftOptions : null;
+    const globeCard = GLOBE_SIZE_IDS.has(sizeId) ? giftOptions?.globeCard : null;
+    if (GLOBE_SIZE_IDS.has(sizeId) && !validGlobeCard(globeCard)) return;
     if (sizeId.startsWith("gift-tin-") && (!tin?.tinAssortment || !tin?.tinContainer)) return;
     const giftWrap = GIFT_SIZE_IDS.has(sizeId) && giftOptions?.giftWrap === true;
     const boxed = giftWrap && sizeId === "gift-bear-6oz" && giftOptions?.boxed === true;
@@ -13194,6 +13200,7 @@ export default function App() {
         Boolean(x.marketScanned)===Boolean(scanned) && (x.marketLotId||null)===(lot?.id||null) &&
         (!tin || (x.tinAssortment === tin.tinAssortment && x.tinContainer === tin.tinContainer)) &&
         bearPresentationKey(x) === bearPresentationKey(bearPresentation) &&
+        (x.globeCard || null) === (globeCard || null) &&
         (!GIFT_SIZE_IDS.has(sizeId) ||
           (Boolean(x.boxed) === boxed && Boolean(x.giftWrap) === giftWrap && giftTagText(x.giftTag) === giftTag))
     );
@@ -13226,6 +13233,7 @@ export default function App() {
       ...(GIFT_SIZE_IDS.has(sizeId) ? { giftWrap, giftTag, boxed } : {}),
       ...(tin ? {tinAssortment:tin.tinAssortment,tinContainer:tin.tinContainer} : {}),
       ...(bearPresentation || {}),
+      ...(globeCard ? {globeCard} : {}),
       ...(scanned?{marketScanned:true}:{}),
       ...(lot?{marketLotId:lot.id,marketLotCode:lot.code}:{}),
       ...(marketBearGift?{marketBearGift:true}:{}),
@@ -13234,7 +13242,7 @@ export default function App() {
   };
 
   const giftInventory = (() => {
-    return Object.fromEntries([...GIFT_VARIANTS, ...TIN_VARIANTS].map(({ key, sizeId, flavorName }) => {
+    return Object.fromEntries([...GIFT_VARIANTS, ...TIN_VARIANTS, ...GLOBE_VARIANTS].map(({ key, sizeId, flavorName }) => {
       const size = cat?.sizes?.find((s) => s.id === sizeId);
       const flavor = cat?.flavors?.find(
         (f) => f.active !== false && String(f.name).trim().toLowerCase() === flavorName
@@ -13283,10 +13291,11 @@ export default function App() {
       if (!giftInventory.bear6.available || !giftInventory.bear6cranberry.available) return;
       setCart((lines) => changeBearPair(lines, 1));
     } else {
-    const gift = [...GIFT_VARIANTS, ...TIN_VARIANTS].find((variant) => variant.key === giftKey);
+    const gift = [...GIFT_VARIANTS, ...TIN_VARIANTS, ...GLOBE_VARIANTS].find((variant) => variant.key === giftKey);
     if (!gift || !giftInventory[giftKey]?.available) return;
     if (TIN_SIZE_IDS.has(gift.sizeId) && (giftOptions?.tinAssortment !== "Holiday Honey Assortment" || !["2 oz glass hexagon jars", "2 oz plastic bears"].includes(giftOptions?.tinContainer))) return;
     if (gift.sizeId === "gift-bear-13oz" && (!validBearPresentation(giftOptions) || Number(giftInventory[giftKey].price)!==35)) return;
+    if (GLOBE_SIZE_IDS.has(gift.sizeId) && (!validGlobeCard(giftOptions?.globeCard) || Number(giftInventory[giftKey].price)!==20)) return;
     const flavor = cat?.flavors?.find(
       (f) => f.active !== false && String(f.name).trim().toLowerCase() === gift.flavorName
     );
@@ -13346,7 +13355,7 @@ export default function App() {
   const chooseCartItemType = (index, nextType) => {
     const item = cart[index];
     if (!item) return;
-    if (GIFT_SIZE_IDS.has(item.size_id) || TIN_SIZE_IDS.has(item.size_id) || BULK_SIZE_IDS.has(item.size_id)) return; // dedicated SKUs are regular texture only
+    if (GIFT_SIZE_IDS.has(item.size_id) || TIN_SIZE_IDS.has(item.size_id) || GLOBE_SIZE_IDS.has(item.size_id) || BULK_SIZE_IDS.has(item.size_id)) return; // dedicated SKUs are regular texture only
 
     if (nextType === "spun" && !spunEnabled) {
       setTypeNotice(spunUnavailableMessage);
@@ -13410,7 +13419,7 @@ export default function App() {
   const zone = cat?.zones?.find((z) => z.zips.includes(zip.trim()));
   const subZone = cat?.zones?.find((z) => z.zips.includes(subZip.trim()));
   const outOfArea = method === "delivery" && zip.trim().length === 5 && !zone;
-  const shipsFree = !!cat && (cart.some((item) => item.boxed || item.pairRole || TIN_SIZE_IDS.has(item.size_id)) || price.sub >= cat.shipFreeOver);
+  const shipsFree = !!cat && (cart.some((item) => item.boxed || item.pairRole || TIN_SIZE_IDS.has(item.size_id) || GLOBE_SIZE_IDS.has(item.size_id)) || price.sub >= cat.shipFreeOver);
   const toShip = cat ? Math.max(0, cat.shipFreeOver - price.sub) : 0;
   const shippingZipValid = /^(48|49)\d{3}$/.test(zip.trim());
   const shipFee = cat && !shipsFree ? cat.shipFlatFee : 0;
@@ -13688,7 +13697,8 @@ export default function App() {
   const marketCheckoutNote = marketMode && marketEntry && method === "market" && slot?.kind === "market" && slot.m.id === marketEntry.id ? "[NF_IN_PERSON_MARKET]" : "";
   const tinNotes = cart.filter(item => TIN_SIZE_IDS.has(item.size_id))
     .map(item => `HOLIDAY TIN: ${item.qty} x ${sizeOf(item.size_id).label}; ${item.tinContainer}; each includes Cinnamon, Lemon, Madagascar Vanilla, Original Raw Michigan Honey and one wooden dipper.`).join("\n");
-  const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, tinNotes, bulkFlavorNotes, jarReturnNotes, marketCheckoutNote].filter(Boolean).join("\n\n");
+  const globeNotes=cart.filter(item=>GLOBE_SIZE_IDS.has(item.size_id)).map(item=>`SNOW GLOBE GIFT: ${item.qty} x ${sizeOf(item.size_id).label}; ${item.globeCard} card; 5.5 oz honey, gift wrapped.`).join("\n");
+  const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, tinNotes, globeNotes, bulkFlavorNotes, jarReturnNotes, marketCheckoutNote].filter(Boolean).join("\n\n");
 
   async function submit() {
     if (hasBulkCart && method === "ship") {
@@ -13728,11 +13738,11 @@ export default function App() {
     try {
       // The DB accepts one SKU quantity per line, while packaging is saved in order notes.
       const combinedItems = Array.from(cart.reduce((map, item) => {
-        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}|${item.pairRole || ""}|${item.tinAssortment || ""}|${item.tinContainer || ""}|${bearPresentationKey(item)}`;
+        const key = `${item.flavor_id}|${item.size_id}|${item.type}|${Boolean(item.boxed)}|${item.pairRole || ""}|${item.tinAssortment || ""}|${item.tinContainer || ""}|${bearPresentationKey(item)}|${item.globeCard || ""}`;
         const existing = map.get(key);
         if (existing) existing.qty += item.qty;
         else map.set(key, {
-          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}), ...(item.pairRole ? { bear_pair: item.pairRole } : {}), ...(item.tinAssortment ? {tin_assortment: item.tinAssortment, tin_container: item.tinContainer} : {}), ...(validBearPresentation(item) ? {bear_mug:item.bearMug,bear_bow:item.bearBow,bear_ribbon:item.bearRibbon} : {}),
+          flavor_id: item.flavor_id, size_id: item.size_id, type: item.type, qty: item.qty, ...(item.boxed ? { gift_box: true } : {}), ...(item.pairRole ? { bear_pair: item.pairRole } : {}), ...(item.tinAssortment ? {tin_assortment: item.tinAssortment, tin_container: item.tinContainer} : {}), ...(validBearPresentation(item) ? {bear_mug:item.bearMug,bear_bow:item.bearBow,bear_ribbon:item.bearRibbon} : {}), ...(GLOBE_SIZE_IDS.has(item.size_id) ? {globe_card:item.globeCard} : {}),
         });
         return map;
       }, new Map()).values());
@@ -17000,10 +17010,11 @@ export default function App() {
                           <span>{item.pairRole ? "2 × 6 oz · $38.99" : sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}</span>
                           {item.tinAssortment&&<small>{item.tinAssortment} · {item.tinContainer}</small>}
                           {validBearPresentation(item)&&<small>{bearPresentationLabel(item)}</small>}
+                    {item.globeCard&&<small>{item.globeCard} card · Free Michigan shipping</small>}
                     {GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                             <span className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift packaged"}</span>
                           )}
-                          {!GIFT_SIZE_IDS.has(item.size_id) && !TIN_SIZE_IDS.has(item.size_id) && !BULK_SIZE_IDS.has(item.size_id) && (
+                          {!GIFT_SIZE_IDS.has(item.size_id) && !TIN_SIZE_IDS.has(item.size_id) && !GLOBE_SIZE_IDS.has(item.size_id) && !BULK_SIZE_IDS.has(item.size_id) && (
                         <div className="nf-review-type-buttons">
                           {TYPES.map((typeOption) => {
                             const flavor = cat.flavors.find((f) => f.id === item.flavor_id);
@@ -17271,11 +17282,12 @@ export default function App() {
                   <span className="nf-cart-item-name">
                     <strong>{item.pairRole ? "Raw + Cranberry Bear Bundle" : item.flavor}</strong>
                     <small>
-                      {item.pairRole ? "2 × 6 oz · $38.99" : marketMode&&item.boxed?"6 oz Gift Set · $28.99":marketMode&&item.marketBearGift?"13 oz Gift Set · "+money(sizeOf(item.size_id).price):sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) || item.size_id.startsWith("gift-tin-") ? "" : ` · ${typeName(item.type)}`}
+                      {item.pairRole ? "2 × 6 oz · $38.99" : marketMode&&item.boxed?"6 oz Gift Set · $28.99":marketMode&&item.marketBearGift?"13 oz Gift Set · "+money(sizeOf(item.size_id).price):sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) || TIN_SIZE_IDS.has(item.size_id) || GLOBE_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}
                     </small>
                     {item.marketLotCode&&<small>Lot {item.marketLotCode}</small>}
                     {item.tinAssortment&&<small>{item.tinAssortment} · {item.tinContainer}</small>}
                     {validBearPresentation(item)&&<small>{bearPresentationLabel(item)}</small>}
+                    {item.globeCard&&<small>{item.globeCard} card · Free Michigan shipping</small>}
                     {!marketMode && GIFT_SIZE_IDS.has(item.size_id) && item.giftWrap && (
                       <small className="nf-gift-cart-personalization">{item.boxed ? "Gift box + wooden dipper · $28.99 each" : "Gift packaged"}</small>
                     )}
