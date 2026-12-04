@@ -116,11 +116,12 @@ function decodeLinear(canvas, context, curved=false) {
 }
 
 
-export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status, giftScanOnly=false, autoScan=false, onGifts }) {
-  const [mode, setMode] = useState(autoScan?"scan":query ? (scanned?"result":"search") : "");
+export function MarketProductSearch({ query, scanned, onQuery, markets, selected, onSelect, status, giftScanOnly=false, autoScan=false, paused=false, onGifts }) {
+  const [mode, setMode] = useState(query?(scanned?"result":"search"):autoScan?"scan":"");
   const [message, setMessage] = useState("");
   const [scanMethod,setScanMethod]=useState("text");
   const [scanAttempt,setScanAttempt]=useState(0);
+  const [showTools,setShowTools]=useState(false);
   const [detectedLot,setDetectedLot]=useState("");
   const confirmRef=useRef(null);
   const [manualCode,setManualCode]=useState("");
@@ -149,8 +150,8 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     const response=await fetch("/.netlify/functions/market-lot-lookup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
     const data=await response.json();
     if(!valid())return;
-    if(response.ok&&data.lot){onQueryRef.current(data.lot.flavorName,true,data.lot);if(valid()){setMode("");setMessage("");}return;}
-    throw Error(data.error||"This lot cannot be purchased. Ask a team member for help.");
+    if(response.ok&&data.lot){await onQueryRef.current(data.lot.flavorName,true,data.lot,valid);if(valid()){setMode("");setMessage("");}return;}
+    throw Error(code+" — "+(data.error||"This lot cannot be purchased. Ask a team member for help."));
   }
   async function focusCamera(track){
     try{
@@ -161,7 +162,7 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     }catch{/* Some mobile browsers manage focus themselves. */}
   }
   useEffect(() => {
-    if(mode!=="scan")return;
+    if(mode!=="scan"||paused)return;
     let disposed=false,found=false,stream,timer,ocrWorker;
     const run=++generation.current;
     const element=video.current;
@@ -284,13 +285,13 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
       }
     })();
     return ()=>{disposed=true;generation.current++;confirmRef.current=null;stop();};
-  },[mode,cameraId,scanMethod,scanAttempt]);
+  },[mode,cameraId,scanMethod,scanAttempt,paused]);
   useEffect(()=>{
-    if(mode!=="scan")return;
+    if(mode!=="scan"||paused)return;
     const resume=()=>{if(document.visibilityState==="visible")setScanAttempt(n=>n+1);};
     document.addEventListener("visibilitychange",resume);
     return ()=>document.removeEventListener("visibilitychange",resume);
-  },[mode]);
+  },[mode,paused]);
   const switchCamera=()=>{
     const current=trackRef.current?.getSettings?.()?.deviceId||cameraId;
     const index=cameras.findIndex(d=>d.deviceId===current);
@@ -361,49 +362,45 @@ export function MarketProductSearch({ query, scanned, onQuery, markets, selected
     finally{setManualBusy(false);}
   };
   const back = () => {generation.current++;setMode("");onQuery("");setMessage("");setManualBusy(false);};
+  const startScan=()=>{onQuery("");setMessage("");setScanMethod("text");setMode("scan");setScanAttempt(n=>n+1);};
+  const openManual=()=>{generation.current++;setMode("manual");setMessage("");setManualBusy(false);};
   return <section id="nf-market-search" className={giftScanOnly?"card":"nf-market-launcher"} style={giftScanOnly?{padding:12,margin:"0 0 12px"}:undefined} aria-label="Scan and shop">
     {!giftScanOnly&&<h1>Scan &amp; Shop</h1>}
-    {!giftScanOnly&&<div className="nf-market-actions">
-      <button className="nf-market-action nf-market-scan" type="button" aria-pressed={mode==="scan"} onClick={()=>{if(mode==="scan"){back();return;}onQuery("");setMessage("");setMode("scan");}}>
-        <svg width="39" height="39" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>
-        <span>Scan a product</span>
-      </button>
-      <button className="nf-market-action" type="button" aria-pressed={mode==="search"} onClick={()=>{generation.current++;setMessage("");onQuery(query);setMode("search");requestAnimationFrame(()=>input.current?.focus());}}>
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search products</span>
-      </button>
-      {onGifts&&<button className="nf-market-action" type="button" onClick={()=>{setMode("");setMessage("");onGifts();}}>
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5C10 7 12 8 12 8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5C14 7 12 8 12 8Z"/></svg><span>Holiday Gift Sets</span>
-      </button>}
-    </div>}
     <input ref={photo} type="file" accept="image/*" capture="environment" onChange={readPhoto} style={{display:"none"}} aria-label="Take a photo of the printed lot number or barcode"/>
-    {mode==="scan" && <div style={{marginTop:12}}>
+    {mode==="scan" && !paused && <div style={{marginTop:12}}>
       <div style={{position:"relative",width:"100%",aspectRatio:"2.4 / 1",overflow:"hidden",borderRadius:12,background:"#171717",isolation:"isolate"}}>
         <video ref={video} autoPlay muted playsInline onClick={()=>focusCamera(trackRef.current)} style={{display:"block",width:"100%",height:"100%",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",borderRadius:0}}/>
         <div aria-hidden="true" style={{position:"absolute",inset:scanMethod==="text"?"36% 5%":"20% 7%",border:"2px solid #fff",borderRadius:8,pointerEvents:"none",boxShadow:"0 0 0 80px rgba(0,0,0,.18)"}}>{scanMethod==="barcode"&&<div style={{position:"absolute",top:"50%",left:0,right:0,height:1,background:"#e25a48",opacity:.85}}/>}</div>
       </div>
       <p style={{fontSize:13,lineHeight:1.5,margin:"10px 0"}}>{scanMethod==="text"?"Point the camera at the printed lot number below the barcode (for example NF-261201-LEM-03). Center the entire number inside the box and hold steady.":"Face the label straight toward the camera. Tilt the jar slightly to remove glare, and keep both ends of the barcode visible."}</p>
-      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>{scanMethod==="text"?"Lot number scanner · v7":"Barcode backup · v7"}</p>
+      <p style={{fontSize:11,color:"#666",margin:"4px 0"}}>{scanMethod==="text"?"Lot number scanner · v8":"Barcode backup · v8"}</p>
       {scanMethod==="text"&&detectedLot&&<div style={{padding:10,margin:"8px 0",border:"1px solid #ccc",borderRadius:8}}><p style={{margin:"0 0 8px"}}>Check the detected lot: <strong>{detectedLot}</strong></p><button type="button" className="btn solid" style={{width:"100%",minHeight:44}} onClick={()=>confirmRef.current?.(detectedLot)}>Confirm lot &amp; add</button></div>}
-      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>setScanAttempt(n=>n+1)}>Restart scanner</button>
-        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
-        {cameras.length>1&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={switchCamera}>Switch camera</button>}
-        {torchAvailable&&<button className="btn ghost" type="button" style={{minHeight:44}} onClick={toggleTorch}>{torchOn?"Flashlight off":"Flashlight on"}</button>}
-        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>{setScanMethod(m=>m==="text"?"barcode":"text");setMessage("");}}>{scanMethod==="text"?"Scan barcode instead":"Read printed lot instead"}</button>
-        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={takePhoto}>Take label photo</button>
-        <button className="btn ghost" type="button" style={{minHeight:44}} onClick={()=>{setMode("manual");setMessage("");}}>Enter lot number</button>
-      </div>
+      <button type="button" className="btn ghost" style={{fontSize:13,minHeight:42,width:"100%"}} aria-expanded={showTools} onClick={()=>setShowTools(v=>!v)}>{showTools?"Hide camera options":"Camera options"}</button>
+      {showTools&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>
+        <button className="btn ghost" type="button" onClick={()=>setScanAttempt(n=>n+1)}>Restart</button>
+        <button className="btn ghost" type="button" onClick={()=>focusCamera(trackRef.current)}>Refocus</button>
+        {cameras.length>1&&<button className="btn ghost" type="button" onClick={switchCamera}>Switch camera</button>}
+        {torchAvailable&&<button className="btn ghost" type="button" onClick={toggleTorch}>{torchOn?"Flashlight off":"Flashlight on"}</button>}
+        <button className="btn ghost" type="button" onClick={()=>{setScanMethod(m=>m==="text"?"barcode":"text");setMessage("");}}>{scanMethod==="text"?"Use barcode":"Use lot text"}</button>
+        <button className="btn ghost" type="button" onClick={takePhoto}>Take label photo</button>
+      </div>}
     </div>}
-    {(mode==="idle"||mode==="photo")&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="btn" type="button" onClick={()=>{generation.current++;setMode("scan");setMessage("");}}>Try scanner again</button><button className="btn ghost" type="button" onClick={takePhoto}>Take label photo</button><button className="btn ghost" type="button" onClick={()=>{setScanMethod(m=>m==="text"?"barcode":"text");setMode("scan");setMessage("");}}>{scanMethod==="text"?"Scan barcode instead":"Read printed lot instead"}</button></div>}
-    {mode==="idle"&&<button type="button" className="btn ghost" onClick={()=>{setMode("manual");setMessage("");}}>Enter lot number</button>}
+    {message && <p role="status" style={{fontSize:14,margin:"10px 0",lineHeight:1.45,fontWeight:500}}>{message}</p>}
+    {(!giftScanOnly||mode!=="scan")&&<div className={giftScanOnly?"":"nf-market-actions"} style={giftScanOnly?{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}:undefined}>
+      {mode!=="scan"&&<button className="nf-market-action nf-market-scan btn" type="button" onClick={startScan}>Scan product</button>}
+      {!giftScanOnly&&<button className="nf-market-action" type="button" aria-pressed={mode==="search"} onClick={()=>{generation.current++;setMessage("");onQuery(query);setMode("search");requestAnimationFrame(()=>input.current?.focus());}}>Search</button>}
+      <button className={giftScanOnly?"btn ghost":"nf-market-action"} type="button" aria-pressed={mode==="manual"} onClick={openManual}>Enter lot</button>
+      {onGifts&&<button className="nf-market-action" type="button" onClick={()=>{generation.current++;setMode("");setMessage("");onGifts();}}>Gift sets</button>}
+    </div>}
+    {giftScanOnly&&mode==="scan"&&<button className="btn ghost" type="button" onClick={openManual}>Enter lot</button>}
+    {(mode==="idle"||mode==="photo")&&<button className="btn ghost" type="button" onClick={takePhoto}>Take label photo</button>}
     {mode==="manual"&&<form onSubmit={submitManual} style={{marginTop:12}}><label htmlFor="nf-manual-lot">Enter the lot number printed below the barcode</label><input id="nf-manual-lot" value={manualCode} onChange={e=>setManualCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="NF-261201-LEM-03" style={{width:"100%",boxSizing:"border-box",padding:12,fontSize:16,margin:"8px 0",border:"1px solid #D7C8B4",borderRadius:9}}/><button type="submit" className="btn solid" disabled={manualBusy||!manualCode.trim()} style={{width:"100%",minHeight:44}}>{manualBusy?"Checking…":"Find product"}</button><button className="btn ghost" type="button" onClick={()=>{generation.current++;setMode("scan");setManualBusy(false);setMessage("");}}>Back to scanner</button></form>}
     {mode==="result"&&<p style={{fontSize:14,margin:"12px 0 0"}}><strong>Scanned:</strong> {query}</p>}
     {!giftScanOnly&&mode==="search" && <div style={{marginTop:12}}>
       <label htmlFor="nf-market-product-name" style={{fontSize:13,fontWeight:700}}>Product name</label>
       <input ref={input} id="nf-market-product-name" type="search" value={query} onChange={e=>{onQuery(e.target.value);setMessage("");}} placeholder="Search honey flavors..." style={{width:"100%",boxSizing:"border-box",padding:12,fontSize:16,border:"1px solid #D7C8B4",borderRadius:9,marginTop:6}}/>
     </div>}
-    {!giftScanOnly&&mode && <button className="btn ghost" type="button" style={{minHeight:44,marginTop:4}} onClick={back}>← Back to options</button>}
-    {message && <p role="status" style={{fontSize:13,margin:"8px 0 0"}}>{message}</p>}
+    {!giftScanOnly&&mode==="scan"&&!paused&&<button className="btn ghost" type="button" style={{minHeight:40,marginTop:6,fontSize:12}} onClick={back}>Pause scanner</button>}
     {status==="ready" && markets.length>1 && <label style={{display:"block",marginTop:12,fontSize:13}}>Choose your market <select style={{width:"100%",padding:10,fontSize:16}} value={selected?.id||""} onChange={e=>onSelect(e.target.value)}><option value="">Select market</option>{markets.map(m=><option key={m.id} value={m.id}>{m.venue.name}</option>)}</select></label>}
     {selected && <p style={{fontSize:12,margin:"10px 0 0"}}>Shopping at {selected.venue.name}</p>}
   </section>;

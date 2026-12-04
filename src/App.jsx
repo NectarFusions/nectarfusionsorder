@@ -12387,6 +12387,17 @@ html {
   .nf-market-page .nf-market-cart-dialog .nf-cart-item > button:nth-child(6) {grid-row:2;grid-column:6;}
 }
 
+/* Market scanner is the primary action; keep secondary navigation compact. */
+.nf-market-page .nf-market-launcher .nf-market-actions {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0;
+}
+.nf-market-page .nf-market-launcher .nf-market-actions .nf-market-action {
+  font:600 13px/1.25 system-ui,sans-serif;min-height:48px;padding:10px 6px;border-radius:10px;flex-direction:row;gap:5px;
+}
+.nf-market-page .nf-market-launcher .nf-market-actions .nf-market-action svg {width:18px;height:18px;}
+.nf-market-page .nf-market-launcher .nf-market-actions .nf-market-action[aria-pressed="true"] {background:#191919;color:white;border-color:#191919;}
+.nf-market-page .nf-market-launcher .nf-market-actions .nf-market-scan {grid-column:1 / -1;min-height:48px;background:#f0f0f0;}
+.nf-market-page .nf-market-launcher .nf-market-actions .nf-market-scan[aria-pressed="true"] {background:#191919;color:white;}
 `;
 
 export default function App() {
@@ -12430,13 +12441,24 @@ export default function App() {
     const timeout=window.setTimeout(()=>setMarketAddedToast(null),2200);
     return ()=>window.clearTimeout(timeout);
   },[marketAddedToast]);
-  const addScannedLot=useCallback((lot,bearsOnly=false)=>{
+  const addScannedLot=useCallback(async(lot,bearsOnly=false,isCurrent=()=>true)=>{
     if(!lot?.id||!lot?.code||busy)throw Error("Please finish your current action and try scanning again.");
     const bear=["gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId);
     if(bearsOnly&&!bear)throw Error("This is not a gift bear barcode. Scan the correct gift or return to Scan & Shop.");
-    const f=cat?.flavors?.find(x=>x.id===lot.flavorId&&x.active!==false);
-    const size=cat?.sizes?.find(x=>x.id===lot.sizeId);
-    if(!f||!size||!["4oz","7oz","1lb","gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)||!["regular","spun"].includes(lot.texture)||!f.stock?.[`${lot.sizeId}:${lot.texture}`])throw Error("This scanned product is not configured for market shopping.");
+    if(!["4oz","7oz","1lb","gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)||!["regular","spun"].includes(lot.texture))throw Error("This lot's size or texture is not supported for market shopping.");
+    let catalog=cat;
+    let f=catalog?.flavors?.find(x=>x.id===lot.flavorId&&x.active!==false);
+    let size=catalog?.sizes?.find(x=>x.id===lot.sizeId);
+    if(!f||!size||!f.stock?.[`${lot.sizeId}:${lot.texture}`]){
+      try{catalog=await api.getCatalog();}catch{throw Error("Unable to refresh product availability. Try scanning again.");}
+      if(!isCurrent())return;
+      setCat(catalog);
+      f=catalog?.flavors?.find(x=>x.id===lot.flavorId&&x.active!==false);
+      size=catalog?.sizes?.find(x=>x.id===lot.sizeId);
+    }
+    if(!isCurrent())return;
+    if(!f||!size)throw Error("This lot is registered, but its product or size is missing from the current shop catalog.");
+    if(!f.stock?.[`${lot.sizeId}:${lot.texture}`])throw Error(f.name+" · "+size.label+" is marked unavailable in inventory. Ask a team member to verify stock.");
     if(bear&&(lot.texture!=="regular"||!isAllowedGiftFlavor(lot.sizeId,f.name)))throw Error("This lot does not match a gift bear option.");
     const match=x=>x.marketLotId===lot.id&&x.flavor_id===f.id&&x.size_id===lot.sizeId&&x.type===lot.texture&&!x.pairRole;
     if((cart.find(match)?.qty||0)>=99)throw Error("You have reached the maximum quantity for this lot.");
@@ -12452,9 +12474,9 @@ export default function App() {
     setMarketAddedToast({name:f.name,detail:bear?(boxed?"6 oz Gift Set":"13 oz Gift Set"):size.label});
     window.scrollTo(0,0);
   },[cat,cart,busy]);
-  const handleBearScan=useCallback((_name,scanned=false,lot=null)=>{if(scanned)addScannedLot(lot,true);},[addScannedLot]);
-  const changeMarketQuery=useCallback((name,scanned=false,lot=null)=>{
-    if(scanned){addScannedLot(lot);return;}
+  const handleBearScan=useCallback((_name,scanned=false,lot=null,isCurrent)=>{if(scanned)return addScannedLot(lot,true,isCurrent);},[addScannedLot]);
+  const changeMarketQuery=useCallback((name,scanned=false,lot=null,isCurrent)=>{
+    if(scanned)return addScannedLot(lot,false,isCurrent);
     setMarketBrowse(false);setMarketScannedLot(null);setMarketProductName(name);setMarketScannedName("");
   },[addScannedLot]);
   const [marketStatus, setMarketStatus] = useState("loading");
@@ -16070,7 +16092,7 @@ export default function App() {
           })}
           </div>}
         </section> : <>
-          <MarketProductSearch key={marketSearchVersion} query={marketProductName} scanned={Boolean(marketScannedName)} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus} onGifts={()=>{setMarketGifts(true);setMarketGiftPanel("");setErr(null);window.scrollTo(0,0);}}/>
+          <MarketProductSearch key={marketSearchVersion} autoScan={!marketAddedToast&&!marketBrowse} paused={cartOpen||checkoutOpen||reviewOpen||Boolean(typeInfo)||marketBrowse} query={marketProductName} scanned={Boolean(marketScannedName)} onQuery={changeMarketQuery} markets={activeMarkets} selected={marketEntry} onSelect={setSelectedMarketId} status={marketStatus} onGifts={()=>{setMarketGifts(true);setMarketGiftPanel("");setErr(null);window.scrollTo(0,0);}}/>
           {marketSearching && marketShelf.length>0 && <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}} aria-label="Honey texture">
             {TYPES.map(t=><button key={t.id} type="button" className={`btn ${pickType===t.id?"on":""}`} disabled={(t.id==="spun"&&!spunEnabled&&!marketScannedName)||Boolean(marketScannedLot&&t.id!==marketScannedLot.texture)} onClick={()=>setPickType(t.id)}>{t.name}</button>)}
           </div>}
