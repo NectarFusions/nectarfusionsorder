@@ -12443,10 +12443,41 @@ export default function App() {
   },[marketAddedToast]);
   const addScannedLot=useCallback(async(lot,bearsOnly=false,isCurrent=()=>true)=>{
     if(!lot?.id||!lot?.code||busy)throw Error("Please finish your current action and try scanning again.");
-    const bear=["gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId);
+    const pair=lot.sizeId==="gift-bear-pair";
+    const bear=["gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)||pair;
+    const packed=TIN_SIZE_IDS.has(lot.sizeId)||GLOBE_SIZE_IDS.has(lot.sizeId);
+    const gift=bear||packed;
     if(bearsOnly&&!bear)throw Error("This is not a gift bear barcode. Scan the correct gift or return to Scan & Shop.");
-    if(!["4oz","7oz","1lb","gift-bear-6oz","gift-bear-13oz"].includes(lot.sizeId)||!["regular","spun"].includes(lot.texture))throw Error("This lot's size or texture is not supported for market shopping.");
+    if(!gift&&!["4oz","7oz","1lb"].includes(lot.sizeId)||!["regular","spun"].includes(lot.texture))throw Error("This lot's size or texture is not supported for market shopping.");
     let catalog=cat;
+    if(gift){
+      try{catalog=await api.getCatalog();}catch{throw Error("Unable to verify current gift inventory. Try again.");}
+      if(!isCurrent())return;
+      setCat(catalog);
+    }
+    const complete=(name,detail)=>{
+      setMarketScannedLot(null);setMarketBearLot(null);setMarketGifts(false);setMarketGiftPanel("");setMarketBearSize("");setMarketBearFlavor("");setMarketBearScan("");setMarketBearScanMode(false);setMarketBrowse(false);setMarketProductName("");setMarketScannedName("");setMarketSearchVersion(v=>v+1);setCartOpen(false);setCheckoutOpen(false);setErr(null);
+      setMarketAddedToast({name,detail});window.scrollTo(0,0);
+    };
+    const remaining=(flavor,sizeId,lines)=>{const row=flavor?.stock?.[sizeId+":regular"];return row?.in_stock===true&&row.on_hand!=null&&Number.isInteger(Number(row.on_hand))?Number(row.on_hand)-lines.filter(x=>x.flavor_id===flavor.id&&x.size_id===sizeId&&x.type==="regular").reduce((n,x)=>n+x.qty,0):0;};
+    if(pair){
+      const parts=lot.components||[];
+      if(parts.length!==2||new Set(parts.map(x=>x.role)).size!==2||!parts.every(x=>["raw","cranberry"].includes(x.role)&&x.id&&x.sizeId==="gift-bear-6oz"&&x.texture==="regular"))throw Error("Bundle component lots are invalid.");
+      const lines=parts.map(part=>{
+        const flavor=catalog.flavors.find(x=>x.id===part.flavorId&&x.active!==false);
+        if(!flavor||remaining(flavor,part.sizeId,cart)<1)throw Error("A component bear is sold out or already in your cart.");
+        return {pairRole:part.role,flavor_id:flavor.id,flavor:flavor.name,hex:flavor.hex,size_id:part.sizeId,type:"regular",qty:1,marketScanned:true,marketLotId:part.id,marketLotCode:part.code,marketBundleLotCode:lot.code};
+      });
+      if(cart.some(x=>x.pairRole&&!lines.some(y=>y.pairRole===x.pairRole&&y.marketLotId===x.marketLotId)))throw Error("Remove the existing manually selected bear bundle before scanning its lot.");
+      if(!isCurrent())return;
+      setCart(current=>{
+        if(lines.some(x=>remaining(catalog.flavors.find(f=>f.id===x.flavor_id),x.size_id,current)<1))return current;
+        let next=[...current];
+        for(const line of lines){const idx=next.findIndex(x=>x.pairRole===line.pairRole&&x.marketLotId===line.marketLotId);if(idx<0)next.push(line);else next[idx]={...next[idx],qty:next[idx].qty+1};}
+        return next;
+      });
+      complete("Raw + Cranberry Bear Bundle","2 × 6 oz · $38.99");return;
+    }
     let f=catalog?.flavors?.find(x=>x.id===lot.flavorId&&x.active!==false);
     let size=catalog?.sizes?.find(x=>x.id===lot.sizeId);
     if(!f||!size||!f.stock?.[`${lot.sizeId}:${lot.texture}`]){
@@ -12460,19 +12491,20 @@ export default function App() {
     if(!f||!size)throw Error("This lot is registered, but its product or size is missing from the current shop catalog.");
     if(!f.stock?.[`${lot.sizeId}:${lot.texture}`])throw Error(f.name+" · "+size.label+" is marked unavailable in inventory. Ask a team member to verify stock.");
     if(bear&&(lot.texture!=="regular"||!isAllowedGiftFlavor(lot.sizeId,f.name)))throw Error("This lot does not match a gift bear option.");
+    if(packed&&(lot.texture!=="regular"||f.name.trim().toLowerCase()!=="original"))throw Error("This lot does not match a prepacked gift.");
+    if(gift&&remaining(f,lot.sizeId,cart)<1)throw Error("This gift is sold out or all available units are already in your cart.");
     const match=x=>x.marketLotId===lot.id&&x.flavor_id===f.id&&x.size_id===lot.sizeId&&x.type===lot.texture&&!x.pairRole;
     if((cart.find(match)?.qty||0)>=99)throw Error("You have reached the maximum quantity for this lot.");
     const boxed=lot.sizeId==="gift-bear-6oz";
     const line={flavor_id:f.id,flavor:f.name,hex:f.hex,size_id:lot.sizeId,type:lot.texture,qty:1,marketScanned:true,marketLotId:lot.id,marketLotCode:lot.code,...(boxed?{boxed:true,giftWrap:true,giftTag:""}:{}),...(lot.sizeId==="gift-bear-13oz"?{marketBearGift:true}:{})};
     setCart(current=>{
+      if(gift&&remaining(f,lot.sizeId,current)<1)return current;
       const index=current.findIndex(match);
       if(index<0)return [...current,line];
       if(current[index].qty>=99)return current;
       return current.map((x,i)=>i===index?{...x,qty:x.qty+1}:x);
     });
-    setMarketScannedLot(null);setMarketBearLot(null);setMarketGifts(false);setMarketGiftPanel("");setMarketBearSize("");setMarketBearFlavor("");setMarketBearScan("");setMarketBearScanMode(false);setMarketBrowse(false);setMarketProductName("");setMarketScannedName("");setMarketSearchVersion(v=>v+1);setCartOpen(false);setCheckoutOpen(false);setErr(null);
-    setMarketAddedToast({name:f.name,detail:bear?(boxed?"6 oz Gift Set":"13 oz Gift Set"):size.label});
-    window.scrollTo(0,0);
+    complete(packed?size.label:f.name,bear?(boxed?"6 oz Gift Set":"13 oz Gift Set"):packed?"Prepacked gift":size.label);
   },[cat,cart,busy]);
   const handleBearScan=useCallback((_name,scanned=false,lot=null,isCurrent)=>{if(scanned)return addScannedLot(lot,true,isCurrent);},[addScannedLot]);
   const changeMarketQuery=useCallback((name,scanned=false,lot=null,isCurrent)=>{
@@ -13417,7 +13449,7 @@ export default function App() {
           x.flavor_id === item.flavor_id && x.size_id === item.size_id && x.type === item.type
         ).reduce((sum, x) => sum + x.qty, 0);
 
-        if (d > 0 && ((!item.marketScanned && limit !== null && totalForSku + d > limit)||(item.marketScanned&&nextQty>99))) return cc;
+        if (d > 0 && (((!item.marketScanned||item.size_id.startsWith("gift-")) && limit !== null && totalForSku + d > limit)||(item.marketScanned&&nextQty>99))) return cc;
 
       return cc
         .map((x, j) => j === i ? { ...x, qty: nextQty } : x)
@@ -13689,7 +13721,7 @@ export default function App() {
   const unavailableTypeItems = cart.filter((item) => {
     if (item.type === "undecided") return false;
     const flavor = cat.flavors.find((f) => f.id === item.flavor_id);
-    if(marketMode&&item.marketScanned)return !flavor||flavor.active===false||!["4oz","7oz","1lb","gift-bear-6oz","gift-bear-13oz"].includes(item.size_id)||!["regular","spun"].includes(item.type)||!flavor.stock?.[`${item.size_id}:${item.type}`]||(GIFT_SIZE_IDS.has(item.size_id)&&(!isAllowedGiftFlavor(item.size_id,flavor.name)||item.type!=="regular"));
+    if(marketMode&&item.marketScanned&&!item.size_id.startsWith("gift-"))return !flavor||flavor.active===false||!["4oz","7oz","1lb"].includes(item.size_id)||!["regular","spun"].includes(item.type)||!flavor.stock?.[`${item.size_id}:${item.type}`];
     const limit = inventoryLimit(item.flavor_id, item.size_id, item.type);
     const totalForSku = cart.filter((x) =>
       x.flavor_id === item.flavor_id && x.size_id === item.size_id && x.type === item.type
@@ -13887,7 +13919,7 @@ export default function App() {
     if(activeMarkets.length>1&&!marketEntry){setErr("Choose your current market before paying.");return;}
     if(unresolvedTypeItems.length||unavailableTypeItems.length){setErr("Please update unavailable items in your cart before paying.");return;}
     if(!checkoutQuoteReady){setErr("Your total is still being calculated. Please try again.");return;}
-    const items=cart.map(x=>({flavor_id:x.flavor_id,size_id:x.size_id,type:x.type,qty:x.qty,...(x.boxed?{gift_box:true}:{}),...(x.pairRole?{bear_pair:x.pairRole}:{}),...(x.tinAssortment?{tin_assortment:x.tinAssortment,tin_container:x.tinContainer}:{}),...(x.marketScanned?{market_scanned:true}:{}),...(x.marketBearGift?{market_bear_gift:true}:{}),...(x.marketLotId?{lot_id:x.marketLotId}:{})}));
+    const items=cart.map(x=>({flavor_id:x.flavor_id,size_id:x.size_id,type:x.type,qty:x.qty,...(x.boxed?{gift_box:true}:{}),...(x.pairRole?{bear_pair:x.pairRole}:{}),...(x.tinAssortment?{tin_assortment:x.tinAssortment,tin_container:x.tinContainer}:{}),...(x.marketScanned&&!x.size_id.startsWith("gift-")?{market_scanned:true}:{}),...(x.marketBearGift?{market_bear_gift:true}:{}),...(x.marketLotId?{lot_id:x.marketLotId}:{})}));
     const marketDateId=marketEntry?.id||null;
     const key=JSON.stringify({items,marketDateId});
     if(marketCheckoutAttempt.current?.key!==key)marketCheckoutAttempt.current={key,id:crypto.randomUUID()};
@@ -17306,7 +17338,7 @@ export default function App() {
                     <small>
                       {item.pairRole ? "2 × 6 oz · $38.99" : marketMode&&item.boxed?"6 oz Gift Set · $28.99":marketMode&&item.marketBearGift?"13 oz Gift Set · "+money(sizeOf(item.size_id).price):sizeOf(item.size_id).label}{GIFT_SIZE_IDS.has(item.size_id) || TIN_SIZE_IDS.has(item.size_id) || GLOBE_SIZE_IDS.has(item.size_id) ? "" : ` · ${typeName(item.type)}`}
                     </small>
-                    {item.marketLotCode&&<small>Lot {item.marketLotCode}</small>}
+                    {item.marketBundleLotCode?<small>Bundle lot {item.marketBundleLotCode}</small>:item.marketLotCode&&<small>Lot {item.marketLotCode}</small>}
                     {item.tinAssortment&&<small>{item.tinAssortment} · {item.tinContainer}</small>}
                     {validBearPresentation(item)&&<small>{bearPresentationLabel(item)}</small>}
                     {item.globeCard&&<small>{item.globeCard} card · Free Michigan shipping</small>}
