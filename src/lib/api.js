@@ -3479,8 +3479,9 @@ export async function removeShippingLabel(label) {
 }
 
 export async function createWhiteLabelAccount(form) {
- const {data,error}=await supabase.auth.signUp({email:form.email.trim().toLowerCase(),password:form.password,options:{emailRedirectTo:window.location.origin+"/partner/login?intent=white-label",data:{white_label_signup:true,business_name:form.businessName.trim(),contact_name:form.contactName.trim(),phone:form.phone.trim()}}});
- if(error)throw new Error(error.message);return data;
+ const response=await fetch("/.netlify/functions/white-label-register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not create account.");
+ const {data,error}=await supabase.auth.signInWithPassword({email:form.email.trim().toLowerCase(),password:form.password});if(error)throw new Error("Account created. Please sign in with your new password.");return data;
 }
 export async function activateWhiteLabelAccount(token) {
  const response=await fetch("/.netlify/functions/white-label-account",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:"{}"});

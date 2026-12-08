@@ -1036,7 +1036,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
   const [signupForm,setSignupForm]=useState({businessName:"",contactName:"",email:"",password:"",phone:""});
   const [signupNotice,setSignupNotice]=useState("");
   const [signupBusy,setSignupBusy]=useState(false);
-  const createWhiteAccount=async(event)=>{event.preventDefault();setSignupBusy(true);setError("");try{const result=await api.createWhiteLabelAccount(signupForm);if(result.session){window.location.assign("/partner/login?intent=white-label");}else{setSignupNotice("Check your email to confirm your account. Once confirmed, you can start ordering immediately.");}}catch(e){setError(e.message);}finally{setSignupBusy(false);}};
+  const createWhiteAccount=async(event)=>{event.preventDefault();setSignupBusy(true);setError("");try{const result=await api.createWhiteLabelAccount(signupForm);if(result.session){window.location.assign("/partner/login?intent=white-label");}else{setSignupNotice("Your account is ready. Sign in with your new password to start ordering.");}}catch(e){setError(e.message);}finally{setSignupBusy(false);}};
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
@@ -1385,7 +1385,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                   <div className="nf-modern-kicker">
                     Current partners
                   </div>
-                  {whiteLabelIntent && <section style={{padding:18,background:"#fff9e8",borderRadius:14,marginBottom:24}}><h3>White Labels for Business</h3><p>Create your account and order as soon as today. Business Gifting access is automatic after email confirmation. No application or manual approval is required.</p><button type="button" className="btn solid" onClick={()=>setWhiteSignup(true)}>Create an Account for White Labels</button></section>}
+                  {whiteLabelIntent && <section style={{padding:18,background:"#fff9e8",borderRadius:14,marginBottom:24}}><h3>White Labels for Business</h3><p>Create your account and order as soon as today. Business Gifting access is automatic. No application, manual approval or email verification is required to order.</p><button type="button" className="btn solid" onClick={()=>setWhiteSignup(true)}>Create an Account for White Labels</button></section>}
                   <h3>Sign In to Your Account</h3>
                   <p>
                     Use the email connected to your NectarFusions business account. Sign in with your password or request a secure email link.
