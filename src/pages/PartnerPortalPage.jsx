@@ -1030,6 +1030,7 @@ const accessErrorMessage = (error) => {
 };
 
 export default function PartnerPortalPage({ Header, styles, onBack }) {
+  const whiteLabelIntent = new URLSearchParams(window.location.search).get("intent") === "white-label";
   const [access, setAccess] = useState({ kind: "loading" });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -1133,7 +1134,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
     setError("");
 
     try {
-      await api.requestPartnerPortalLink(email.trim());
+      await api.requestPartnerPortalLink(email.trim(), whiteLabelIntent ? "white-label" : "");
       setLinkSent(true);
     } catch (linkError) {
       setError(accessErrorMessage(linkError));
@@ -1349,7 +1350,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
               NectarFusions Partner Portal
             </div>
             <h2>
-              Order Honey, <span>Restock with Ease</span>
+              {whiteLabelIntent ? <>Your Brand. <span>Our Honey.</span></> : <>Order Honey, <span>Restock with Ease</span></>}
             </h2>
           </div>
           )}
@@ -1375,6 +1376,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                   <div className="nf-modern-kicker">
                     Current partners
                   </div>
+                  {whiteLabelIntent && <section style={{padding:18,background:"#fff9e8",borderRadius:14,marginBottom:24}}><h3>White Labels for Business</h3><p>Create a business account to customize your raw Michigan honey and start your order as soon as today, once your account is approved.</p><button type="button" className="btn solid" onClick={()=>{try{sessionStorage.setItem("nf-gifts-business-referral","1");sessionStorage.setItem("nf-white-label-referral","1");}catch{} onBack();}}>Create an Account for White Labels</button><p style={{fontSize:13}}>Already have a partner account? Sign in to order.</p></section>}
                   <h3>Sign In to Your Account</h3>
                   <p>
                     Use the email connected to your NectarFusions business account. Sign in with your password or request a secure email link.
@@ -1576,6 +1578,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                 )}
 
                 <PartnerCommerceWorkspace
+                  initialSection={whiteLabelIntent ? "white-label" : "dashboard"}
                   account={account}
                   onSignOut={signOut}
                   signOutBusy={busy}

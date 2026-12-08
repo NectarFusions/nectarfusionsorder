@@ -357,9 +357,9 @@ function existingSquarePaymentUrl(value) {
   }
 }
 
-export default function PartnerCommerceWorkspace({ account, onSignOut, signOutBusy, onManagePassword }) {
+export default function PartnerCommerceWorkspace({ account, onSignOut, signOutBusy, onManagePassword, initialSection = "dashboard" }) {
   /* PARTNER PASSWORD SETUP V11.1 */
-  const [section, setSection] = useState("dashboard");
+  const [section, setSection] = useState(initialSection);
   // NF PARTNER REMINDER DEEP LINK V7
   // Read the reminder identifier only after the partner has signed in; it is
   // not a permission grant and never creates an order automatically.

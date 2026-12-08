@@ -15684,7 +15684,7 @@ export default function App() {
       )}
       <GiftsHomepageFeature
         onHoliday={() => setView("holidayGifts")}
-        onBusiness={() => setView("businessGifts")}
+        onBusiness={() => { window.location.assign("/partner/login?intent=white-label"); }}
       />
 
       </>}

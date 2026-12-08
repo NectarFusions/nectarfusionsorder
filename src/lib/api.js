@@ -427,7 +427,7 @@ export const signIn = (email, password) =>
     return data;
   });
 
-export async function requestPartnerPortalLink(email) {
+export async function requestPartnerPortalLink(email, intent = "") {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!normalizedEmail || !normalizedEmail.includes("@")) {
     throw new Error("Enter the approved partner email address.");
@@ -437,7 +437,7 @@ export async function requestPartnerPortalLink(email) {
     email: normalizedEmail,
     options: {
       shouldCreateUser: false,
-      emailRedirectTo: `${window.location.origin}/partner/login`,
+      emailRedirectTo: `${window.location.origin}/partner/login${intent === "white-label" ? "?intent=white-label" : ""}`,
     },
   });
 

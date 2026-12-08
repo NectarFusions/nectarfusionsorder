@@ -75,6 +75,7 @@ function FullPartnerApplication({ Header, styles, onBack, onPartnerLogin, submit
       return referred;
     } catch { return false; }
   });
+  const [whiteLabelReferral] = useState(() => {try{return sessionStorage.getItem("nf-white-label-referral")==="1";}catch{return false;}});
   const [selectedPrograms, setSelectedPrograms] = useState(() =>
     specialEventReferral || giftReferral ? ["business_gifting"] : []
   );
@@ -91,7 +92,7 @@ function FullPartnerApplication({ Header, styles, onBack, onPartnerLogin, submit
     phone: "",
     websiteSocial: "",
     salesLocation: "",
-    message: "",
+    message: whiteLabelReferral ? "Interested in White Labels for Business." : "",
     consent: false,
   });
 
@@ -303,7 +304,8 @@ function FullPartnerApplication({ Header, styles, onBack, onPartnerLogin, submit
 <section id="partner-application" className="nf-program-section nf-program-form-shell">
           <div className="nf-program-form-intro">
             <div className="nf-modern-kicker">Partner application</div>
-            <h2>Create Your Business Account</h2>
+            <h2>{whiteLabelReferral ? "Create Your White Label Business Account" : "Create Your Business Account"}</h2>
+            {whiteLabelReferral && <p>Start your personalized honey order as soon as your account is approved. Business Gifting is already selected for you.</p>}
             <p>Enter your company information once. We will create one NectarFusions partner account and place each selected program into review.</p>
             <div className="nf-selected-list">
               {selectedDetails.length ? selectedDetails.map((program) => (
