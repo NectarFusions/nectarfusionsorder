@@ -3477,3 +3477,12 @@ export async function removeShippingLabel(label) {
   const { error: fileError } = await supabase.storage.from(SHIPPING_LABEL_BUCKET).remove([label.label_path]);
   if (fileError) throw new Error(`Label record removed, but private file cleanup failed: ${fileError.message}`);
 }
+
+export async function createWhiteLabelAccount(form) {
+ const {data,error}=await supabase.auth.signUp({email:form.email.trim().toLowerCase(),password:form.password,options:{emailRedirectTo:window.location.origin+"/partner/login?intent=white-label",data:{white_label_signup:true,business_name:form.businessName.trim(),contact_name:form.contactName.trim(),phone:form.phone.trim()}}});
+ if(error)throw new Error(error.message);return data;
+}
+export async function activateWhiteLabelAccount(token) {
+ const response=await fetch("/.netlify/functions/white-label-account",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:"{}"});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not activate business account.");return data;
+}

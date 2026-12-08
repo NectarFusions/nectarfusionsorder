@@ -1032,6 +1032,11 @@ const accessErrorMessage = (error) => {
 export default function PartnerPortalPage({ Header, styles, onBack }) {
   const whiteLabelIntent = new URLSearchParams(window.location.search).get("intent") === "white-label";
   const [access, setAccess] = useState({ kind: "loading" });
+  const [whiteSignup,setWhiteSignup]=useState(whiteLabelIntent);
+  const [signupForm,setSignupForm]=useState({businessName:"",contactName:"",email:"",password:"",phone:""});
+  const [signupNotice,setSignupNotice]=useState("");
+  const [signupBusy,setSignupBusy]=useState(false);
+  const createWhiteAccount=async(event)=>{event.preventDefault();setSignupBusy(true);setError("");try{const result=await api.createWhiteLabelAccount(signupForm);if(result.session){window.location.assign("/partner/login?intent=white-label");}else{setSignupNotice("Check your email to confirm your account. Once confirmed, you can start ordering immediately.");}}catch(e){setError(e.message);}finally{setSignupBusy(false);}};
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
@@ -1074,7 +1079,11 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
     setAccess({ kind: "loading" });
 
     try {
-      const context = await api.getPartnerPortalContext();
+      let context = await api.getPartnerPortalContext();
+      if (context.kind === "unauthorized" && currentSession.user?.user_metadata?.white_label_signup === true) {
+        await api.activateWhiteLabelAccount(currentSession.access_token);
+        context = await api.getPartnerPortalContext();
+      }
       setAccess(context);
       setError("");
     } catch (accessError) {
@@ -1097,7 +1106,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
       });
 
     const { data } = api.onAuth((currentSession) => {
-      if (active) loadAccess(currentSession);
+      if (active) setTimeout(()=>{if(active)loadAccess(currentSession);},0);
     });
 
     return () => {
@@ -1376,7 +1385,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                   <div className="nf-modern-kicker">
                     Current partners
                   </div>
-                  {whiteLabelIntent && <section style={{padding:18,background:"#fff9e8",borderRadius:14,marginBottom:24}}><h3>White Labels for Business</h3><p>Create a business account to customize your raw Michigan honey and start your order as soon as today, once your account is approved.</p><button type="button" className="btn solid" onClick={()=>{try{sessionStorage.setItem("nf-gifts-business-referral","1");sessionStorage.setItem("nf-white-label-referral","1");}catch{} onBack();}}>Create an Account for White Labels</button><p style={{fontSize:13}}>Already have a partner account? Sign in to order.</p></section>}
+                  {whiteLabelIntent && <section style={{padding:18,background:"#fff9e8",borderRadius:14,marginBottom:24}}><h3>White Labels for Business</h3><p>Create your account and order as soon as today. Business Gifting access is automatic after email confirmation. No application or manual approval is required.</p><button type="button" className="btn solid" onClick={()=>setWhiteSignup(true)}>Create an Account for White Labels</button></section>}
                   <h3>Sign In to Your Account</h3>
                   <p>
                     Use the email connected to your NectarFusions business account. Sign in with your password or request a secure email link.
@@ -1387,7 +1396,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                   </p>
                 </div>
 
-                <form
+                {whiteLabelIntent && whiteSignup ? <form className="nf-partner-login-card" onSubmit={createWhiteAccount}><h3>Create Your Business Account</h3><p>White Labels · Business Gifting</p>{[["businessName","Business name","text"],["contactName","Contact name","text"],["email","Email","email"],["phone","Phone (optional)","tel"],["password","Create password","password"]].map(([key,label,type])=><div className="nf-partner-login-field" key={key}><label htmlFor={"wl-"+key}>{label}</label><input id={"wl-"+key} type={type} required={key!=="phone"} minLength={key==="password"?8:undefined} maxLength={key==="password"?128:160} value={signupForm[key]} onChange={e=>setSignupForm(old=>({...old,[key]:e.target.value}))}/></div>)}{error&&<div role="alert" className="nf-partner-portal-error">{error}</div>}{signupNotice&&<div role="status" className="nf-partner-portal-success">{signupNotice}</div>}<button className="btn solid" disabled={signupBusy} type="submit">{signupBusy?"Creating account…":"Create Account & Start Ordering"}</button><button type="button" className="btn ghost" onClick={()=>{setWhiteSignup(false);setError("");}}>Already have an account? Sign in</button></form> : <form
                   className="nf-partner-login-card"
                   onSubmit={(event) => {
                     setPasswordResetSuccess("");
@@ -1488,7 +1497,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                   )}
 
                   {/* PARTNER APPROVAL ONBOARDING V11 */}
-                </form>
+                </form>}
               </div>
             )}
 
