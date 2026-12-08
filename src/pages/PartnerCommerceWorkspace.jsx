@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import PartnerCartDrawer from "./PartnerCartDrawer";
+import WhiteLabelOrdering from "./WhiteLabelOrdering";
 import { resolvePartnerReminderOrder, suggestedPartnerRestocks } from "../lib/partnerCommerceCore.mjs";
 import {
   getPartnerStoreFulfillment,
@@ -1267,6 +1268,10 @@ export default function PartnerCommerceWorkspace({ account, onSignOut, signOutBu
       if (item.category === "gift") return {
         ...common,
         containerType: item.details?.container_type || item.product_key,
+        whiteLabelFlavor: item.details?.white_label_flavor,
+        caseSize: item.details?.case_size,
+        artwork: item.details?.label_examples?.[0],
+        notes: item.details?.notes || "",
         containerLabel: item.details?.container_label || item.size_label,
         flavorId: item.flavor_id,
         flavorName: item.flavor_name,
@@ -1790,6 +1795,7 @@ export default function PartnerCommerceWorkspace({ account, onSignOut, signOutBu
         {[
           ["dashboard", "Dashboard"],
           ["packages", "Place Order"],
+          ["white-label", "White Labels for Business"],
           ["orders", "My Orders"],
           ["recurring", "Schedule"],
           ["account", "My Business"],
@@ -1830,6 +1836,8 @@ export default function PartnerCommerceWorkspace({ account, onSignOut, signOutBu
       {error && <div className="nf-commerce-message error" role="alert">{error}</div>}
       {notice && <div className="nf-commerce-message success" role="status">{notice}</div>}
 
+      {section === "white-label" && <WhiteLabelOrdering />}
+      {section === "dashboard" && <div className="nf-commerce-panel" style={{background:"#fff9eb"}}><div className="nf-commerce-kicker">Your brand. Our honey.</div><h3>White Labels for Business</h3><p>Personalized 2 oz Michigan honey gifts, from $88 per case.</p><button className="nf-commerce-btn primary" onClick={()=>setSection("white-label")}>Customize Your Honey</button></div>}
       {section === "dashboard" && (
         <div className="nf-commerce-panel">
           <div className="nf-commerce-panel-head">

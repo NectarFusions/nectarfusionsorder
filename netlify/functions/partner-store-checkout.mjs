@@ -91,8 +91,12 @@ const itemName = (item) => {
 const uniqueOrderNo = () =>
   `NF-P-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0,4).toUpperCase()}`;
 
-async function buildValidatedOrder({ admin, account, body, programs }) {
-  const rawItems = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
+async function buildValidatedOrder({ admin, account, body, programs, userId }) {
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length > 200) throw new Error("Please split orders exceeding 200 lines into separate orders.");
+  const whiteOnly = rawItems.length > 0 && rawItems.every(i=>i?.category==="gift" && i.containerType==="white_label");
+  if (!whiteOnly && rawItems.some(i=>i?.containerType==="white_label")) throw new Error("White label cases must be checked out separately.");
+  if (whiteOnly && body.packageId) throw new Error("White label orders do not use another package.");
   if (!rawItems.length) throw new Error("Your cart is empty.");
 
   const sponsorshipOnly =
@@ -170,7 +174,7 @@ async function buildValidatedOrder({ admin, account, body, programs }) {
   if (bulkItems.length && !programKeys.has("foodservice")) {
     throw new Error("Foodservice ordering is not approved for this account.");
   }
-  if ((giftItems.length || addonItems.length || customLabelItems.length) && !programKeys.has("business_gifting")) {
+  if ((giftItems.length || addonItems.length || customLabelItems.length) && !programKeys.has("business_gifting") && !whiteOnly) {
     throw new Error("Business Gifting is not approved for this account.");
   }
   if (sponsorshipItems.length && !programKeys.has("hive_partners")) {
@@ -366,6 +370,21 @@ async function buildValidatedOrder({ admin, account, body, programs }) {
       : allowedGiftFlavorNames;
 
   for (const raw of giftItems) {
+    if (whiteOnly) {
+      const names = ["Cinnamon","Coffee","Cocoa","Lemon","Plain Raw Michigan Honey"];
+      const flavor = raw.whiteLabelFlavor;
+      const size = Number(raw.caseSize);
+      const quantity = Number(raw.quantity);
+      const price = size===25 ? 8800 : size===48 ? 17000 : 0;
+      if (!names.includes(flavor) || !price || !Number.isInteger(quantity) || quantity<1 || quantity>999) throw new Error("Choose a valid white label flavor and case size.");
+      const path = clean(raw.artwork?.storage_path,500);
+      if (!path || !path.startsWith(userId+"/") || path.split("/").length!==3 || path.includes("..")) throw new Error("Upload your lid artwork before checkout.");
+      const parts = path.split("/");
+      const {data:files,error:fileError}=await admin.storage.from("partner-label-examples").list(parts.slice(0,2).join("/"),{search:parts[2]});
+      if(fileError || !files?.some(f=>f.name===parts[2])) throw new Error("The uploaded artwork could not be found. Please upload it again.");
+      finalItems.push({category:"gift",product_key:"hex",flavor_id:null,flavor_name:flavor,size_id:"2oz",size_label:`White Label Case (${size} jars)`,texture:null,quantity,unit_price_cents:price,line_total_cents:price*quantity,details:{container_type:"white_label",container_label:`White Label Case (${size} jars)`,white_label_flavor:flavor,case_size:size,jar_count:size*quantity,wood_dippers:size*quantity,mesh_bags:size*quantity,blank_tags:size*quantity,label_examples:[{storage_path:path,file_name:clean(raw.artwork?.file_name,160)}],notes:clean(raw.notes,3000),artwork_status:"pending_review"}});
+      continue;
+    }
     const containerType = clean(raw.containerType,20);
     const quantity = int(raw.quantity);
     const config = giftContainer[containerType];
@@ -954,12 +973,12 @@ export default async (req) => {
     .eq("partner_id", account.id)
     .eq("status", "approved");
 
-  if (programError || !programs?.length) {
+  if (programError || (!programs?.length && !(Array.isArray(body.items) && body.items.length && body.items.every(i=>i?.category==="gift" && i.containerType==="white_label")))) {
     return json(403,{error:"No approved NectarFusions partner programs are enabled for this account."});
   }
 
   let validated;
-  try { validated = await buildValidatedOrder({admin,account,body,programs}); }
+  try { validated = await buildValidatedOrder({admin,account,body,programs,userId:userData.user.id}); }
   catch(error){ return json(400,{error:error?.message||"The partner order could not be validated."}); }
 
   if (body.mode === "quote") {

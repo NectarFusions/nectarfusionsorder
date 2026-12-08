@@ -196,11 +196,12 @@ export default function AdminPartnerStoreOrdersPanel({ partner }) {
                   <div className="nf-admin-store-order-item" key={item.id}>
                     <div>
                       <strong>{itemName(item)}</strong>
+                      {item.details?.container_type === "white_label" && <div><p>{item.details.jar_count} jars, dippers, mesh bags and blank tags</p><p>Artwork: {item.details.artwork_status} · {item.details.notes}</p>{(item.details.label_examples||[]).map(file=><button key={file.storage_path} type="button" onClick={async()=>{try{const url=await api.getPartnerLabelExampleSignedUrl(file.storage_path);window.location.assign(url);}catch(e){alert(e.message);}}}>View artwork: {file.file_name}</button>)}</div>}
                       <span>
                         {item.quantity} × {money(item.unit_price_cents)}
                       </span>
                     </div>
-                    <span>{cleanStatus(item.category)}</span>
+                    <span>{item.details?.container_type === "white_label" ? "White Label" : cleanStatus(item.category)}</span>
                     <strong>{money(item.line_total_cents)}</strong>
                   </div>
                 ))}
