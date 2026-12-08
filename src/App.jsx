@@ -8,6 +8,7 @@ import { buildHoneyClubFulfillmentEntries, getUpcomingFulfillmentEntries } from 
 import { getPartnerStoreCartCount } from "./lib/partnerStoreCart";
 import PartnerPage from "./pages/PartnerPage";
 import PartnerPortalPage from "./pages/PartnerPortalPage";
+import WhiteLabelOrdering from "./pages/WhiteLabelOrdering";
 import MyNectarFusionsPage from "./pages/MyNectarFusionsPage";
 import AdminPartnerManagement from "./pages/AdminPartnerManagement";
 import AdminPartnerEvents from "./pages/AdminPartnerEvents";
@@ -546,6 +547,7 @@ const PUBLIC_VIEW_PATHS = Object.freeze({
   bulkHoney: "/bulk-honey",
   holidayGifts: "/gifts/holiday",
   businessGifts: "/gifts/business",
+  whiteLabel: "/white-label",
   subscribe: "/honey-club",
   eventGateway: "/special-events",
   events: "/special-events/order",
@@ -14585,6 +14587,9 @@ export default function App() {
     );
   }
 
+  if (view === "whiteLabel" || window.location.pathname === "/white-label" || (partnerLoginFromUrl() && new URLSearchParams(window.location.search).get("intent")==="white-label")) {
+    return <div className="nf"><style>{CSS}</style><Header eyebrow="Personalized business gifts" title="WHITE LABELS" right={<a href="/" className="btn ghost">Back to shop</a>}/><main style={{maxWidth:1000,margin:"24px auto",padding:"0 16px 120px"}}><WhiteLabelOrdering guest /></main></div>;
+  }
   /* ================= PARTNER PORTAL ================= */
   if (view === "partnerPortal" || partnerLoginFromUrl()) {
     return (
@@ -15684,7 +15689,7 @@ export default function App() {
       )}
       <GiftsHomepageFeature
         onHoliday={() => setView("holidayGifts")}
-        onBusiness={() => { window.location.assign("/partner/login?intent=white-label"); }}
+        onBusiness={() => { window.location.assign("/white-label"); }}
       />
 
       </>}
