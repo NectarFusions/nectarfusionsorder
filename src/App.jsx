@@ -637,9 +637,9 @@ const SEO_BY_VIEW = Object.freeze({
     image: "/nf-bundles.png",
   },
   about: {
-    title: "About NectarFusions | Family-Owned Michigan Honey",
+    title: "About NectarFusions | Michigan Specialty Honey",
     description:
-      "Learn the NectarFusions story, our Michigan honey roots, and our approach to raw unfiltered honey and small-batch cold-infused flavors.",
+      "NectarFusions is a Michigan-based specialty honey company specializing in raw, locally sourced Michigan honey and handcrafted honey infusions made with real fruits, herbs, and spices. Based in Coleman, Michigan, the company offers a growing collection of natural, fruit-infused, spicy, and specialty honeys for everyday use, gifting, retail, and wholesale distribution.",
     image: "/nf-founders.png",
   },
   help: {
@@ -23042,9 +23042,7 @@ function About({ Header, onBack, onSearch, onContact }) {
           </h2>
 
           <p>
-            Real ingredients, carefully sourced honey, and small-batch
-            craftsmanship come together in every jar. Explore our story and
-            the standards behind every NectarFusions flavor.
+            NectarFusions is a Michigan-based specialty honey company specializing in raw, locally sourced Michigan honey and handcrafted honey infusions made with real fruits, herbs, and spices. Based in Coleman, Michigan, the company offers a growing collection of natural, fruit-infused, spicy, and specialty honeys for everyday use, gifting, retail, and wholesale distribution.
           </p>
 
         </section>
@@ -23104,20 +23102,20 @@ function About({ Header, onBack, onSearch, onContact }) {
 
             <aside
               className="nf-story-family-statement"
-              aria-label="A message from the NectarFusions family"
+              aria-label="A message from NectarFusions"
             >
               <div className="nf-story-family-kicker">
-                From our family to yours
+                Made with care, meant to be shared
               </div>
 
               <p>
-                Made by our{" "}
+                Made with{" "}
                 <strong className="nf-family-word nf-family-word-gold">
-                  family
+                  care
                 </strong>
-                , for{" "}
+                , meant to be{" "}
                 <strong className="nf-family-word nf-family-word-blue">
-                  yours
+                  shared
                 </strong>
                 . Bring it to the{" "}
                 <strong className="nf-family-word nf-family-word-orange">
