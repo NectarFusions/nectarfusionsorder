@@ -22,6 +22,7 @@ import AdminLotTracking from "./pages/AdminLotTracking";
 import AdminShippingLabels from "./pages/AdminShippingLabels";
 import AdminNewsletterStudio from "./pages/AdminNewsletterStudio";
 import AdminCustomerAccounts from "./pages/AdminCustomerAccounts"; // nf-my-accounts-v11
+import AdminPastCustomers from "./pages/AdminPastCustomers";
 import AdminPaymentNudge from "./pages/AdminPaymentNudge"; // nf-payment-nudge-v12
 import AdminHoneyClubBillingCalendar from "./pages/AdminHoneyClubBillingCalendar"; // nf-honey-club-billing-calendar-v13 nf-honey-club-billing-review-v13-1
 import AdminOrderDeliveryButton from "./pages/AdminOrderDeliveryButton";
@@ -19666,6 +19667,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
       items: [
         ["fulfillment", `Fulfillment Queue (${fulfillmentQueue.length})`],
         ["orders", "All Orders"],
+        ["pastCustomers", "Past Customers"],
         ["subscriptions", `Honey Club (${activeSubs.length})`],
         ["shippingLabels", "Shipping Labels"],
         ["requests", newRequestCount ? `Order Help (${newRequestCount})` : "Order Help"],
@@ -20661,6 +20663,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
         {adminTab === "newsletter" && <AdminNewsletterStudio />}
 
         {adminTab === "customerAccounts" && <AdminCustomerAccounts />}
+        {adminTab === "pastCustomers" && <AdminPastCustomers readOnly={fulfillmentPreviewReadOnly} />}
 
         {adminTab === "orders" && (
           <>
@@ -20685,6 +20688,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
               </button>
             </div>
 
+            <button className="btn" style={{ marginBottom: 10 }} onClick={() => { setAdminTab("pastCustomers"); setQ(""); }}>Past Customers · View and Export</button>
             <input placeholder="Order # or name" value={q} onChange={(e) => setQ(e.target.value)} />
 
             <div style={{ marginTop: 10, marginBottom: 32 }}>
