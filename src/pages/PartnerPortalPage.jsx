@@ -5,6 +5,7 @@ import PartnerOrderingPanel from "./PartnerOrderingPanel";
 import PartnerPricingGuide from "./PartnerPricingGuide";
 import PartnerCartDrawer from "./PartnerCartDrawer";
 import PartnerCommerceWorkspace from "./PartnerCommerceWorkspace";
+import PartnerEnrollmentPanel from "./PartnerEnrollmentPanel";
 
 const PORTAL_CSS = `
 .nf-partner-portal-page {
@@ -1586,6 +1587,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
                   </section>
                 )}
 
+                <PartnerEnrollmentPanel key={account?.id || account?.email} />
                 <PartnerCommerceWorkspace
                   initialSection={whiteLabelIntent ? "white-label" : "dashboard"}
                   account={account}

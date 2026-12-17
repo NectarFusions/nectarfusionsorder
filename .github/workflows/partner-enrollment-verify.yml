@@ -1,0 +1,24 @@
+name: Partner enrollment verification
+on:
+  push:
+    branches: ["feature/b2b-v4-enrollment"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test tests/partnerEnrollmentCore.test.mjs
+      - run: node --check netlify/functions/partner-enrollment.mjs && node --check netlify/functions/square-webhook.mjs && node --check netlify/functions/partner-order-square-sync.mjs
+      - run: npx vite build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: build-only-placeholder

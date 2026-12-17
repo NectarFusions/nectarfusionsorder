@@ -133,7 +133,7 @@ export default async (req) => {
   const { data: row, error: rowError } = await supa
     .from("partner_store_orders")
     .select(
-      "id,order_no,status,paid,paid_at,square_order_id,square_payment_id," +
+      "id,order_no,status,paid,paid_at,total_cents,square_order_id,square_payment_id," +
       "partner_id,program_key,package_id,configuration_snapshot,fulfillment_method," +
       "business_name,phone,address_line1,address_line2,city,state,zip,delivery_notes"
     )
@@ -231,7 +231,8 @@ export default async (req) => {
 
       if (
         status === "COMPLETED" &&
-        payment.order_id === row.square_order_id
+        payment.order_id === row.square_order_id &&
+        (!row.configuration_snapshot?.enrollment_id || (payment.amount_money?.currency === "USD" && Number(payment.amount_money?.amount) === Number(row.total_cents) && Number(payment.refunded_money?.amount || 0) === 0))
       ) {
         completedPayment = payment;
         break;

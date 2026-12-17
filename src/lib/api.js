@@ -3487,3 +3487,14 @@ export async function activateWhiteLabelAccount(token) {
  const response=await fetch("/.netlify/functions/white-label-account",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:"{}"});
  const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not activate business account.");return data;
 }
+
+// Version 4.0 enrollment document API: private authenticated uploads, admin review and Square checkout.
+export async function partnerEnrollmentRequest(action,payload={}){
+  const {data,error}=await supabase.auth.getSession();
+  if(error||!data?.session?.access_token)throw new Error("Sign in to continue.");
+  const response=await fetch("/.netlify/functions/partner-enrollment",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,...payload})});
+  let result;
+  try{result=await response.json();}catch{throw new Error("Enrollment service did not respond. Please try again.");}
+  if(!response.ok)throw new Error(result.error||"Enrollment request failed.");
+  return result;
+}
