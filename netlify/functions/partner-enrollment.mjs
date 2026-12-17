@@ -96,6 +96,31 @@ export default async req=>{
       if(aError||!a||!a.auth_access_enabled||!active.has(a.relationship_status))return json(403,{error:"Partner access is not active."});
       account=a;
     }
+    if(action==="templates"){
+      const {data,error}=await admin.from("partner_enrollment_templates").select("form_kind,form_version,file_name,updated_at").order("form_kind");
+      if(error)throw error;
+      return json(200,{templates:data||[]});
+    }
+    if(action==="template"||action==="set_template"){
+      const kind=clean(body.kind,30);
+      if(!Object.hasOwn(FORMS,kind))return json(400,{error:"Select a valid form."});
+      if(action==="template"){
+        const {data,error}=await admin.from("partner_enrollment_templates").select("file_name,pdf_base64").eq("form_kind",kind).maybeSingle();
+        if(error)throw error;
+        if(!data)return json(404,{error:"This form has not been published. Use the PDF NectarFusions provided to you."});
+        return json(200,{fileName:data.file_name,pdfBase64:data.pdf_base64});
+      }
+      if(!isAdmin)return json(403,{error:"Admin access required."});
+      const encoded=String(body.pdfBase64||"");
+      if(!encoded||encoded.length>2100000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return json(400,{error:"Choose a PDF up to 1.5 MB."});
+      const bytes=Buffer.from(encoded,"base64");
+      if(bytes.length>1572864||bytes.subarray(0,5).toString()!=="%PDF-")return json(400,{error:"Invalid PDF."});
+      const fields=await extract(bytes);
+      if(!Object.hasOwn(fields,"buyer_signature")||!Object.hasOwn(fields,"business")||!Object.hasOwn(fields,"fulfillment")||clean(fields.business)||clean(fields.buyer_signature))return json(400,{error:"Upload the blank version 4.0 two-page form, not a signed customer document."});
+      const {error}=await admin.from("partner_enrollment_templates").upsert({form_kind:kind,form_version:"4.0",file_name:clean(body.fileName,160).replace(/[^A-Za-z0-9_. -]/g,"_")||kind+".pdf",pdf_base64:encoded,file_sha256:createHash("sha256").update(bytes).digest("hex"),updated_by:auth.user.id,updated_at:new Date().toISOString()},{onConflict:"form_kind"});
+      if(error)throw error;
+      return json(200,{ok:true});
+    }
     if(action==="list"){
       let query=admin.from("partner_enrollments").select(visible).order("created_at",{ascending:false}).limit(100);
       if(!isAdmin)query=query.eq("partner_id",account.id);
