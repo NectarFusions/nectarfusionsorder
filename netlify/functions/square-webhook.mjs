@@ -149,13 +149,18 @@ export default async (req) => {
         const { data: partnerStoreOrder } = await supa
           .from("partner_store_orders")
           .select(
-            "id,paid,partner_id,program_key,package_id,configuration_snapshot," +
+            "id,paid,status,total_cents,partner_id,program_key,package_id,configuration_snapshot," +
             "fulfillment_method,business_name,phone,address_line1,address_line2,city,state,zip,delivery_notes"
           )
           .eq("square_order_id", p.order_id)
           .maybeSingle();
 
-        if (partnerStoreOrder && !partnerStoreOrder.paid) {
+        const enrollmentPaymentValid = !partnerStoreOrder?.configuration_snapshot?.enrollment_id ||
+          (partnerStoreOrder.status !== "cancelled" &&
+           p.amount_money?.currency === "USD" &&
+           Number(p.amount_money?.amount) === Number(partnerStoreOrder.total_cents) &&
+           Number(p.refunded_money?.amount || 0) === 0);
+        if (partnerStoreOrder && !partnerStoreOrder.paid && enrollmentPaymentValid) {
           const paidAt = new Date().toISOString();
           await supa
             .from("partner_store_orders")
