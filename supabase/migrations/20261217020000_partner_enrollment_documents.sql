@@ -82,3 +82,17 @@ end;
 $$;
 revoke all on function public.create_partner_enrollment_order(uuid) from public,anon,authenticated;
 grant execute on function public.create_partner_enrollment_order(uuid) to service_role;
+
+-- Blank partner templates remain private; do not publish them in the public GitHub repo.
+create table if not exists public.partner_enrollment_templates (
+ form_kind text primary key check (form_kind in ('trial','retail','cafe','food','gifting','white','bulk')),
+ form_version text not null default '4.0',
+ file_name text not null,
+ pdf_base64 text not null check (length(pdf_base64) <= 2100000),
+ file_sha256 text not null,
+ updated_by uuid,
+ updated_at timestamptz not null default now()
+);
+alter table public.partner_enrollment_templates enable row level security;
+revoke all on public.partner_enrollment_templates from public,anon,authenticated;
+grant select,insert,update on public.partner_enrollment_templates to service_role;
