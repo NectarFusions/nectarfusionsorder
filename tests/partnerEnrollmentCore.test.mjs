@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {screenEnrollment} from "../src/lib/partnerEnrollmentCore.mjs";
+const base={business:"Cafe",contact:"A",email:"a@example.com",billing:"123 Main",buyer_signature:"A",buyer_date:"2027-01-01",requested_date:"2027-01-14",fulfillment:"pickup"};
+test("default trial uses approved 120 dollar price",()=>{let q=screenEnrollment("trial",{...base,trial_mix:"default",assortments:"1"});assert.equal(q.eligible,true);assert.equal(q.subtotalCents,12000);assert.equal(q.items.reduce((n,i)=>n+i.quantity,0),12);});
+test("tampered buyer total cannot reduce price",()=>{let q=screenEnrollment("trial",{...base,trial_mix:"default",assortments:"1",total:"$1.00"});assert.equal(q.eligible,false);assert.equal(q.subtotalCents,12000);});
+test("6 oz local single case is 60 dollars",()=>{let q=screenEnrollment("retail",{...base,order_1_1_Format:"6 oz",order_1_2_Flavor:"Lemon",order_1_3_Cases:"1"});assert.equal(q.subtotalCents,6000);assert.equal(q.eligible,true);});
+test("missing signature, custom, five gallon and subscription stay on review",()=>{assert.equal(screenEnrollment("trial",{...base,buyer_signature:"",trial_mix:"default",assortments:"1"}).eligible,false);assert.equal(screenEnrollment("white",base).eligible,false);assert.equal(screenEnrollment("cafe",{...base,order_mode:"monthly", "order_1_1_Format_/_size":"5 gallon","order_1_2_Flavor_/_specification":"Raw",order_1_3_Qty:"1"}).eligible,false);});
+test("half gallon raw verified at 55",()=>{let q=screenEnrollment("cafe",{...base,order_mode:"once","order_1_1_Format_/_size":"1/2 gallon","order_1_2_Flavor_/_specification":"Raw",order_1_3_Qty:"1"});assert.equal(q.eligible,true);assert.equal(q.subtotalCents,5500);});
+test("shipping and alternate 3 oz format need quote",()=>{assert.equal(screenEnrollment("trial",{...base,trial_mix:"default",assortments:"1",fulfillment:"ship",delivery:"123 Main"}).eligible,false);assert.equal(screenEnrollment("retail",{...base,order_1_1_Format:"3 oz",order_1_2_Flavor:"Lemon",order_1_3_Cases:"1"}).eligible,false);});
