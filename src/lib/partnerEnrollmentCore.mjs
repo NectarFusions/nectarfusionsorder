@@ -1,12 +1,12 @@
 // Version 4.0 partner PDF field names and approved pricing. No buyer-supplied prices are trusted.
 export const FORMS = {
-  trial: {label:"Retail trial",program:"retail",drive:"1Vtdh-qUZHh5akPp6R4vfsn95KgEfut7d"},
-  retail:{label:"Retail wholesale",program:"retail",drive:"1ndTJ1toxjEP2gsfnHjc9EhW5EgU2KwB6"},
-  cafe:{label:"Café / coffee shop",program:"foodservice",drive:"1Vdaris_2KZCoauBNrYWIUuXxvmYDnEe9"},
-  food:{label:"Restaurant / foodservice",program:"foodservice",drive:"1vZcRqyM8vLp-GzSq_897JILca5TESvJP"},
-  gifting:{label:"Gifts / events",program:"business_gifting",drive:"1HWcAZzcWEzSgEp3j22tjibIsAVku__oP"},
-  white:{label:"White label",program:"business_gifting",drive:"1E3tIIUQl8yadqAZep6C1ryhfFd5eseRH"},
-  bulk:{label:"Industrial / bulk",program:"foodservice",drive:"1SGW1QxGm7qzjuCBeoInTM3k2lUay9L15"}
+  trial: {label:"Retail trial",program:"retail"},
+  retail:{label:"Retail wholesale",program:"retail"},
+  cafe:{label:"Café / coffee shop",program:"foodservice"},
+  food:{label:"Restaurant / foodservice",program:"foodservice"},
+  gifting:{label:"Gifts / events",program:"business_gifting"},
+  white:{label:"White label",program:"business_gifting"},
+  bulk:{label:"Industrial / bulk",program:"foodservice"}
 };
 export const CORE_FLAVORS=["Ceylon Cinnamon","Madagascar Vanilla","Lemon","Strawberry","Blueberry","Original Raw"];
 export const norm=v=>String(v??"").trim().toLowerCase().replace(/[‐‑–—]/g,"-").replace(/\s+/g," ");
