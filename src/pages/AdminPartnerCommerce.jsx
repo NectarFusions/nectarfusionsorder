@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
+import AdminPartnerEnrollments from "./AdminPartnerEnrollments";
 
 const PROGRAMS = [
   ["retail", "Retail"],
@@ -37,6 +38,7 @@ const orderStatusOptions = (order) => {
 };
 const TABS = [
   ["applications", "Applications"],
+  ["enrollments", "Enrollments"],
   ["partners", "Partners"],
   ["packages", "Packages"],
   ["orders", "Orders"],
@@ -435,6 +437,7 @@ export default function AdminPartnerCommerce() {
       {error && <div className="nf-apc-message error" role="alert">{error}</div>}
       {notice && <div className="nf-apc-message success" role="status">{notice}</div>}
 
+      {tab === "enrollments" && <AdminPartnerEnrollments />}
       {tab === "applications" && <div className="nf-apc-card">
         <div className="nf-apc-head"><div><h3>Program Applications</h3><p>Every selected program is reviewed separately. Approving the first program enables the same partner account; later approvals unlock additional programs.</p></div></div>
         <div style={{ display: "grid", gap: 9, marginTop: 12 }}>
