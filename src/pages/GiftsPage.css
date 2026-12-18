@@ -389,30 +389,105 @@
 .nf-gift-shopping .nf-snow-globe-card .nf-globe-options small {font-size:12px;color:#785b45;}
 @media(max-width:680px){.nf-gift-picker > .nf-photo-choices > div {grid-template-columns:repeat(2,minmax(0,1fr));}.nf-gift-shopping .nf-snow-globe-card .nf-globe-options span {font-size:13px;}}
 
-/* 2026 holiday honey collections */
-.nf-holiday-collections{width:100%;display:grid;gap:1.25rem;text-align:left;}
-.nf-collection-heading{display:grid;gap:.7rem;max-width:850px;margin:0 auto;text-align:center;}
-.nf-collection-heading h2{font:500 clamp(27px,4vw,44px)/1.12 Georgia,serif;color:#203d35;margin:0;}
-.nf-collection-heading p{font-size:16px;line-height:1.6;color:#50483e;margin:0;}
-.nf-collection-offer{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:#203d35;color:#fff;padding:13px 1rem;border-radius:12px;}
-.nf-gift-shopping .nf-collection-offer strong,.nf-gift-shopping .nf-collection-offer b{font-size:1.25rem;color:#fbe2a6;}
-.nf-collection-offer span{font-weight:700;font-size:16px;}
-.nf-collection-heading .nf-collection-shipping{font-size:16px;}
-.nf-collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;}
-.nf-collection-card{border:1px solid #ddd2c2;border-radius:16px;background:#fff;overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 5px 20px #3721150b;}
-.nf-collection-card>img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#f7efdf;}
-.nf-collection-copy{padding:clamp(16px,2.5vw,24px);display:flex;flex:1;flex-direction:column;gap:.85rem;}
-.nf-collection-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
-.nf-collection-title h3{font:500 clamp(25px,3vw,32px)/1.15 Georgia,serif;color:#203d35;margin:0;}
-.nf-gift-shopping .nf-collection-title strong{font-size:1.35rem;color:#74511b;white-space:nowrap;}
-.nf-collection-copy p{margin:0;line-height:1.55;color:#54473b;font-size:16px;}
-.nf-collection-flavors{padding:12px 0;border-top:1px solid #ece5d9;border-bottom:1px solid #ece5d9;}
-.nf-collection-flavors strong{display:block;margin-bottom:6px;color:#203d35;}
-.nf-collection-buy{display:grid;gap:8px;margin-top:auto;}
-.nf-collection-buy p{text-align:center;color:#365749;}
-.nf-collection-buy button{min-height:50px;width:100%;background:#203d35;color:#fff;}
-.nf-collection-buy button:disabled{opacity:.6;cursor:not-allowed;}
-.nf-collection-cart{position:sticky;bottom:0;z-index:3;border:1px solid #d9c5a6;background:#fffdf8;border-radius:12px;box-shadow:0 -4px 24px #261d1520;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
-.nf-collection-cart p{margin:4px 0 0;color:#42604f;line-height:1.4;}
-.nf-collection-cart button{flex-shrink:0;min-height:48px;}
-@media(max-width:680px){.nf-collection-grid{grid-template-columns:minmax(0,1fr);gap:16px;}.nf-collection-cart{padding:12px;gap:8px;}.nf-collection-cart button{padding:10px 14px;}.nf-collection-cart strong,.nf-collection-cart p{font-size:16px;}}
+/* Retail gifting: photo-first, compact, calm typography. */
+.nf.nf-gifts-page.nf-gift-shopping {
+  background: #faf8f3;
+}
+.nf-gift-shopping .nf-gifts-main {
+  padding-top: 0;
+  padding-bottom: 30px;
+}
+.nf-gift-shopping .nf-gift-picker {
+  padding: clamp(20px, 3.5vw, 36px) 0 20px;
+}
+.nf-gift-shopping .nf-gift-picker h1 {
+  font: 500 clamp(28px, 5vw, 44px)/1.12 Georgia, serif;
+  letter-spacing: -.035em;
+  color: #203d35;
+  margin: 0 0 16px;
+  text-align: center;
+}
+.nf-gift-category-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 480px);
+  margin: 0 auto 18px;
+  gap: 3px;
+  padding: 3px;
+  background: #eeeae2;
+  border-radius: 10px;
+}
+.nf-gift-shopping .nf-gift-category-toggle button {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #51493e;
+  min-height: 44px;
+  padding: 8px 6px;
+  font-weight: 650;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.nf-gift-shopping .nf-gift-category-toggle button[aria-pressed=true] {
+  background: #fff;
+  color: #203d35;
+  box-shadow: 0 1px 4px #30241a12;
+}
+.nf-holiday-collections { width:100%; display:grid; gap:18px; text-align:left; }
+.nf-collection-heading { display:grid; gap:5px; max-width:850px; margin:0 auto; text-align:center; }
+.nf-collection-heading p { font-size:16px; line-height:1.4; color:#62594d; margin:0; }
+.nf-collection-offer {
+  display:flex; align-items:baseline; justify-content:center; gap:10px;
+  flex-wrap:wrap; color:#203d35; padding:0; margin:0 0 2px;
+}
+.nf-gift-shopping .nf-collection-offer strong,.nf-gift-shopping .nf-collection-offer b {
+  font-size:clamp(19px,3vw,22px); color:#203d35; font-weight:800;
+}
+.nf-collection-offer span { font-weight:650; font-size:16px; }
+.nf-collection-offer span::before { content:"·"; margin-right:10px; color:#ad9270; }
+.nf-gift-shopping .nf-gift-picker .nf-collection-heading .nf-collection-shipping { font-size:14px; color:#73695c; }
+.nf-collection-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+.nf-collection-card {
+  border:1px solid #e4ded2; border-radius:12px; background:#fff; overflow:hidden;
+  display:flex;flex-direction:column;min-width:0;
+}
+.nf-collection-card>img {display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;background:#f7efdf;}
+.nf-collection-copy {padding:16px;display:flex;flex:1;flex-direction:column;gap:10px;}
+.nf-collection-title {display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
+.nf-collection-title h2 {font:500 clamp(23px,3vw,30px)/1.15 Georgia,serif;color:#203d35;margin:0;}
+.nf-gift-shopping .nf-collection-title strong {font-size:20px;color:#74511b;white-space:nowrap;}
+.nf-collection-copy p {margin:0;line-height:1.5;color:#54473b;font-size:16px;}
+.nf-collection-flavors {padding:3px 0 8px;border-bottom:1px solid #ece5d9;}
+.nf-collection-flavors summary {color:#37594b;font-size:16px;font-weight:650;cursor:pointer;min-height:32px;}
+.nf-collection-flavors p + p {margin-top:8px;}
+.nf-collection-flavors[open] summary {margin-bottom:8px;}
+.nf-collection-buy {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;}
+.nf-collection-buy p {color:#365749;flex:1;}
+.nf-collection-buy button {min-height:46px;background:#203d35;border-color:#203d35;color:#fff;flex:0 0 auto;padding:10px 18px;border-radius:8px;}
+.nf-collection-buy button:disabled {opacity:.6;cursor:not-allowed;}
+.nf-collection-cart {position:sticky;bottom:0;z-index:3;border:1px solid #d9c5a6;background:#fffdf8;border-radius:12px;box-shadow:0 -4px 24px #261d1515;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.nf-collection-cart p {margin:4px 0 0;color:#42604f;line-height:1.4;}
+.nf-collection-cart button {flex-shrink:0;min-height:48px;}
+/* Search and Text us are still accessible via the navigation menu on this page. */
+.nf-gift-shopping:not(:has(.nf-modern-links.open)) .nf-universal-dock {display:none !important;}
+@media(max-width:680px) {
+  .nf-gift-shopping .nf-gifts-main {padding-inline:14px;}
+  .nf-gift-shopping .nf-gift-picker {padding-top:18px;}
+  .nf-gift-shopping .nf-gift-picker h1 {margin-bottom:12px;}
+  .nf-gift-category-toggle {margin-bottom:13px;}
+  .nf-holiday-collections {gap:14px;}
+  .nf-collection-grid {grid-template-columns:minmax(0,1fr);gap:16px;}
+  .nf-collection-copy {padding:13px 14px;}
+  .nf-collection-cart {padding:10px;gap:8px;}
+  .nf-collection-cart button {padding:10px 14px;}
+  .nf-collection-cart strong,.nf-collection-cart p {font-size:16px;}
+  .nf-gift-shopping .nf-modern-brand .nf-nav-tagline {display:none !important;}
+  .nf-gift-shopping .nf-modern-nav-inner {gap:8px;}
+  .nf-gift-shopping .nf-modern-brand {min-width:0;}
+  .nf-gift-shopping .nf-modern-brand .nf-brand-wordmark {font-size:clamp(19px,5vw,24px) !important;white-space:nowrap;}
+}
+@media(max-width:350px) {
+  .nf-collection-offer {gap:6px;}
+  .nf-collection-offer span::before {margin-right:6px;}
+  .nf-collection-buy button {padding-inline:12px;}
+}

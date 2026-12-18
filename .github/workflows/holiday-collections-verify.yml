@@ -1,7 +1,7 @@
 name: Holiday collections verification
 on:
   push:
-    branches: ["feature/holiday-honey-collections"]
+    branches: ["feature/holiday-honey-collections", "feature/gift-page-simplified"]
   workflow_dispatch:
 permissions:
   contents: read
