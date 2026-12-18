@@ -12530,9 +12530,6 @@ export default function App() {
   const [receipt, setReceipt] = useState(null);
   const [ctaOff, setCtaOff] = useState(false);
   const [tick, setTick] = useState(0);
-  const [checkoutQuote, setCheckoutQuote] = useState(null);
-  const [checkoutQuoteError, setCheckoutQuoteError] = useState("");
-  const [checkoutQuoteRefresh, setCheckoutQuoteRefresh] = useState(0);
 
   const [plan, setPlan] = useState(null);
   const [cadence, setCadence] = useState("2mo");
@@ -13462,63 +13459,9 @@ export default function App() {
   const estimatedJarCredit = returned6 * 4;
   const total = Math.max(0, price.sub + fee - estimatedJarCredit); // nf-jar-return-immediate-v2
 
-  const checkoutBaseCents = Math.max(
-    0,
-    Math.round(total * 100)
-  );
-  const checkoutQuoteMatches =
-    Number(checkoutQuote?.base_cents) === checkoutBaseCents;
-  const checkoutServiceFeeCents =
-    checkoutQuoteMatches
-      ? Number(checkoutQuote.service_fee_cents || 0)
-      : null;
-  const checkoutServiceFee =
-    checkoutServiceFeeCents === null
-      ? null
-      : checkoutServiceFeeCents / 100;
-  const checkoutTotal =
-    checkoutQuoteMatches
-      ? Number(checkoutQuote.total_cents) / 100
-      : total;
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (cart.length === 0 || checkoutBaseCents <= 0) {
-      setCheckoutQuote(null);
-      setCheckoutQuoteError("");
-      return undefined;
-    }
-
-    setCheckoutQuote((current) =>
-      Number(current?.base_cents) === checkoutBaseCents
-        ? current
-        : null
-    );
-    setCheckoutQuoteError("");
-
-    api.checkoutFeeQuote(checkoutBaseCents)
-      .then((quote) => {
-        if (cancelled) return;
-        setCheckoutQuote(quote);
-      })
-      .catch((quoteError) => {
-        if (cancelled) return;
-        setCheckoutQuote(null);
-        setCheckoutQuoteError(
-          quoteError?.message ||
-          "The final secure checkout total could not be calculated."
-        );
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    checkoutBaseCents,
-    cart.length,
-    checkoutQuoteRefresh,
-  ]);
+  // Retail checkout adds no payment-processing surcharge. The server still
+  // validates every line, discount and fulfillment charge before creating Square checkout.
+  const checkoutTotal = Math.round(total * 100) / 100;
 
   const delivery =
     zone && cat
@@ -13705,13 +13648,10 @@ export default function App() {
     return !flavorAvailableForType(flavor, item.size_id, item.type) ||
       (limit !== null && limit < totalForSku);
   });
-  const checkoutQuoteReady =
-    checkoutQuoteMatches && !checkoutQuoteError;
   const canSubmitOrder =
     canPlace &&
     unresolvedTypeItems.length === 0 &&
-    unavailableTypeItems.length === 0 &&
-    checkoutQuoteReady;
+    unavailableTypeItems.length === 0;
 
   const giftPackagingNotes = cart.filter(item => item.size_id === "gift-bear-13oz" && validBearPresentation(item) || GIFT_SIZE_IDS.has(item.size_id) && item.boxed)
     .map(item => item.size_id === "gift-bear-13oz"
@@ -13895,7 +13835,6 @@ export default function App() {
     if(marketStatus==="error"){setErr("Market availability could not be checked. Please refresh and try again.");return;}
     if(activeMarkets.length>1&&!marketEntry){setErr("Choose your current market before paying.");return;}
     if(unresolvedTypeItems.length||unavailableTypeItems.length){setErr("Please update unavailable items in your cart before paying.");return;}
-    if(!checkoutQuoteReady){setErr("Your total is still being calculated. Please try again.");return;}
     const items=cart.map(x=>({flavor_id:x.flavor_id,size_id:x.size_id,type:x.type,qty:x.qty,...(x.boxed?{gift_box:true}:{}),...(x.pairRole?{bear_pair:x.pairRole}:{}),...(x.tinAssortment?{tin_assortment:x.tinAssortment,tin_container:x.tinContainer}:{}),...(x.marketScanned?{market_scanned:true}:{}),...(x.marketBearGift?{market_bear_gift:true}:{}),...(x.marketLotId?{lot_id:x.marketLotId}:{})}));
     const marketDateId=marketEntry?.id||null;
     const key=JSON.stringify({items,marketDateId});
@@ -17188,23 +17127,9 @@ export default function App() {
                     <strong>{shipFee > 0 ? money(shipFee) : "Free"}</strong>
                   </div>
                 )}
-                <div className="nf-final-review-price-row">
-                  <span>Online checkout service fee</span>
-                  <strong>
-                    {checkoutQuoteMatches
-                      ? money(checkoutServiceFee)
-                      : checkoutQuoteError
-                        ? "Unavailable"
-                        : "Calculating…"}
-                  </strong>
-                </div>
                 <div className="nf-final-review-grand-total">
                   <span>Total due at Square</span>
-                  <strong>
-                    {checkoutQuoteMatches
-                      ? money(checkoutTotal)
-                      : "—"}
-                  </strong>
+                  <strong>{money(checkoutTotal)}</strong>
                 </div>
                 <div style={{
                   marginTop: 9,
@@ -17214,21 +17139,6 @@ export default function App() {
                 }}>
                   This is the total you&rsquo;ll see before entering payment details in Square.
                 </div>
-                {checkoutQuoteError && (
-                  <div className="err" style={{ marginTop: 10 }}>
-                    {checkoutQuoteError}
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      style={{ marginTop: 8, padding: "8px 12px" }}
-                      onClick={() =>
-                        setCheckoutQuoteRefresh((value) => value + 1)
-                      }
-                    >
-                      Try again
-                    </button>
-                  </div>
-                )}
               </section>
             </div>
 
@@ -17251,9 +17161,7 @@ export default function App() {
               >
                 {busy
                   ? "Opening secure checkout…"
-                  : checkoutQuoteMatches
-                    ? `Continue to Square · ${money(checkoutTotal)}`
-                    : "Calculating final total…"}
+                  : `Continue to Square · ${money(checkoutTotal)}`}
               </button>
             </div>
           </div>
@@ -17370,24 +17278,10 @@ export default function App() {
                     <strong>{shipFee > 0 ? money(shipFee) : "Free"}</strong>
                   </div>
                 )}
-                <div className="nf-cart-totals-row">
-                  <span>Online checkout service fee</span>
-                  <strong>
-                    {checkoutQuoteMatches
-                      ? money(checkoutServiceFee)
-                      : checkoutQuoteError
-                        ? "Unavailable"
-                        : "Calculating…"}
-                  </strong>
-                </div>
 
                 <div className="nf-cart-grand-total">
                   <span>Current total</span>
-                  <strong>
-                    {checkoutQuoteMatches
-                      ? money(checkoutTotal)
-                      : "—"}
-                  </strong>
+                  <strong>{money(checkoutTotal)}</strong>
                 </div>
 
                 <div style={{
@@ -17396,7 +17290,7 @@ export default function App() {
                   fontSize: 12,
                   lineHeight: 1.45,
                 }}>
-                  {marketMode?"Take your honey with you at the market. Pay securely through Square.":"Fulfillment is added before final review. You’ll see the exact total before Square."}
+                  {marketMode?"Take your honey with you at the market. Pay securely through Square.":"Shipping or delivery, if applicable, is shown before payment."}
                 </div>
               </div>
 
@@ -17404,10 +17298,10 @@ export default function App() {
               <button className="btn" type="button" disabled={busy} onClick={marketMode ? marketHome : () => {setCartOpen(false); setCheckoutOpen(false);}} style={{minHeight:46,width:"100%",background:"white",color:"#30230C"}}>Add more items</button>
               <button
                 className="btn solid nf-guided-order-button"
-                disabled={busy || (marketMode && (!cart.length || !checkoutQuoteReady || marketStatus==="loading"))}
+                disabled={busy || (marketMode && (!cart.length || marketStatus==="loading"))}
                 onClick={startCheckout}
               >
-                {marketMode?(busy?"Opening Square…":checkoutQuoteReady?`Pay with Square · ${money(checkoutTotal)}`:"Calculating total…"):"Continue"}
+                {marketMode?(busy?"Opening Square…":`Pay with Square · ${money(checkoutTotal)}`):"Continue"}
               </button>
             </div>
           </div>

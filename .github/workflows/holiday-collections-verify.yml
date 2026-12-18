@@ -1,7 +1,7 @@
 name: Holiday collections verification
 on:
   push:
-    branches: ["feature/holiday-honey-collections", "feature/gift-page-simplified"]
+    branches: ["feature/holiday-honey-collections", "feature/gift-page-simplified", "feature/no-retail-checkout-fee"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --test tests/holidayCollections.test.mjs
+      - run: node --test tests/holidayCollections.test.mjs tests/retailCheckout.test.mjs
       - run: node --check netlify/functions/pay-link.mjs
       - run: npx vite build
         env:

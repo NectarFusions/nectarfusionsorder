@@ -12,7 +12,7 @@
    ============================================================ */
 
 import { square, db, site, ok, bad } from "./_square.mjs";
-import { onlineCheckoutServiceFee } from "./_checkout-fee.mjs";
+import { retailFulfillmentCharges } from "./_checkout-fee.mjs";
 import { holidayCollectionDiscountCents, HOLIDAY_COLLECTION_IDS } from "../../src/lib/holidayCollections.mjs";
 
 const typeName = (t) => (t === "spun" ? "Spun" : "Regular");
@@ -58,26 +58,9 @@ export default async (req) => {
   const holidayDiscount = Math.min(Math.max(0, allDiscounts - promisedJarReturn), holidayCollectionDiscountCents(o.order_items));
   const bundleDiscount = allDiscounts - promisedJarReturn - holidayDiscount;
 
-  const checkoutBaseCents =
-    Number(o.subtotal_cents || 0) + Number(o.fee_cents || 0);
-  const serviceFeeCents = onlineCheckoutServiceFee(checkoutBaseCents);
-
-  const serviceCharges = [
-    ...(o.fee_cents > 0
-      ? [{
-          name: o.method === "ship" ? "Shipping" : "Local delivery",
-          amount_money: { amount: o.fee_cents, currency: "USD" },
-          calculation_phase: "TOTAL_PHASE",
-        }]
-      : []),
-    ...(serviceFeeCents > 0
-      ? [{
-          name: "Online Checkout Service Fee",
-          amount_money: { amount: serviceFeeCents, currency: "USD" },
-          calculation_phase: "TOTAL_PHASE",
-        }]
-      : []),
-  ];
+  // The merchant absorbs Square's processing cost; customers only pay
+  // server-approved merchandise, discounts and applicable fulfillment.
+  const serviceCharges = retailFulfillmentCharges(o);
 
   const orderBody = {
     location_id: process.env.SQUARE_LOCATION_ID,
