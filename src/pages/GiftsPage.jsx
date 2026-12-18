@@ -305,23 +305,21 @@ function BearPairGallery() {
 function CollectionCards({ onAddGift, giftInventory, collectionCount, onOpenCart }) {
   const discount = Math.floor(collectionCount / 2) * 5;
   return (
-    <section className="nf-holiday-collections" aria-labelledby="nf-holiday-collection-title">
+    <section className="nf-holiday-collections" aria-label="NectarFusions® Holiday Honey Collections">
       <header className="nf-collection-heading">
-        <h2 id="nf-holiday-collection-title">NectarFusions® Holiday Honey Collections</h2>
-        <p>Six 2 oz glass hexagon jars of Michigan raw honey, beautifully packaged with recipe inspiration. Choose the perfect gift for someone you love.</p>
         <div className="nf-collection-offer"><strong>$30 each</strong><span>Mix &amp; match any 2 for <b>$55</b></span></div>
-        <p className="nf-collection-shipping">Shipping calculated separately at checkout.</p>
+        <p>Six 2 oz jars of Michigan raw honey with recipe ideas.</p>
+        <p className="nf-collection-shipping">Shipping added at checkout.</p>
       </header>
       <div className="nf-collection-grid">
-        {HOLIDAY_COLLECTIONS.map(collection => {
+        {HOLIDAY_COLLECTIONS.map((collection, index) => {
           const stock = giftInventory?.[collection.key];
           const ready = stock?.available === true && Number(stock.price) === 30;
           return <article className="nf-collection-card" key={collection.key}>
-            <img src={collection.image} alt={collection.title + " holiday gift set with six labeled 2 oz honey jars"} width="1448" height="1086" loading="lazy" />
+            <img src={collection.image} alt={collection.title + " holiday gift set with six labeled 2 oz honey jars"} width="1448" height="1086" loading={index === 0 ? "eager" : "lazy"} />
             <div className="nf-collection-copy">
-              <div className="nf-collection-title"><h3>{collection.title}</h3><strong>$30.00</strong></div>
-              <p>{collection.description}</p>
-              <div className="nf-collection-flavors"><strong>Six flavors included</strong><p>{collection.flavors.join(" · ")}</p></div>
+              <div className="nf-collection-title"><h2>{collection.title}</h2><strong>$30</strong></div>
+              <details className="nf-collection-flavors"><summary>What's inside</summary><p>{collection.flavors.join(" · ")}</p><p>{collection.description}</p></details>
               <div className="nf-collection-buy">
                 <p role="status">{ready ? stock.remaining + (stock.remaining === 1 ? " set available" : " sets available") : "Sold out"}</p>
                 <button type="button" className="nf-gifts-primary" disabled={!ready} onClick={() => onAddGift?.(collection.key)}>{ready ? "Add to cart" : "Sold out"}</button>
@@ -346,9 +344,13 @@ function GiftPicker({ onAddGift, giftInventory, collectionCount = 0, onOpenCart 
   const pairAvailable = giftInventory?.bear6?.available && giftInventory?.bear6cranberry?.available;
   return (
     <section className="nf-gift-picker">
-      <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
-      <GiftChoices label="Choose a gift" options={[["collections", "Holiday Honey Collections"], ["bears", "Holiday Bears"]]}
-        value={category} onChange={(next) => { setCategory(next); setSelection(""); setBearOption("single"); }} />
+      <h1>{category === "collections" ? "Holiday Honey Collections" : "Holiday Honey Bears"}</h1>
+      <div className="nf-gift-category-toggle" role="group" aria-label="Gift category">
+        {[["collections", "Honey Collections"], ["bears", "Holiday Bears"]].map(([key, label]) => (
+          <button type="button" key={key} aria-pressed={category === key}
+            onClick={() => { setCategory(key); setSelection(""); setBearOption("single"); }}>{label}</button>
+        ))}
+      </div>
       {category === "collections" && <CollectionCards onAddGift={onAddGift} giftInventory={giftInventory} collectionCount={collectionCount} onOpenCart={onOpenCart}/>}
       {category === "bears" && <>
         <GiftChoices label="Choose a size" options={[[ "bear6", "6 oz" ], [ "bear13", "13 oz" ]]}
@@ -436,7 +438,7 @@ export default function GiftsPage({ mode = "overview", Header, styles, onShop, o
   return (
     <div className={isBusiness ? "nf nf-gifts-page" : "nf nf-gifts-page nf-gift-shopping"}>
       <style>{styles}</style>
-      <Header title="NECTARFUSIONS GIFTS" right={<button type="button" className="btn ghost nf-back-to-shop" onClick={onShop}>Back to shop</button>} />
+      <Header title={isBusiness ? "NECTARFUSIONS GIFTS" : undefined} right={<button type="button" className="btn ghost nf-back-to-shop" onClick={onShop}>Back to shop</button>} />
       <main className="nf-wrap nf-gifts-main">
         {isBusiness && <GiftTabs mode={mode} />}
         {isBusiness ? (
