@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
+import { cityStateZip } from "../lib/nationwideShipping.mjs";
 import AdminUspsConnection from "./AdminUspsConnection";
 import AdminUspsRates from "./AdminUspsRates";
 import AdminOrderDeliveryButton from "./AdminOrderDeliveryButton";
@@ -166,7 +167,7 @@ export default function AdminShippingLabels({ orders = [] }) {
                 <div className="eyebrow">#{order.order_no} · {order.status === "done" ? "Shipped" : paymentHold ? "Payment pending" : "Ready to prepare"}</div>
                 <strong style={{ display: "block", fontSize: 18, marginTop: 5 }}>{order.name}</strong>
                 <div style={{ fontSize: 13, marginTop: 4, lineHeight: 1.5 }}>
-                  {[order.address, [order.city, order.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
+                  {[order.address, cityStateZip(order.city, order.zip)].filter(Boolean).join(", ")}
                 </div>
                 <div style={{ fontSize: 12, marginTop: 4, color: "#7B5821" }}>{formatDate(order.placed_at)} · {stored.length} saved label{stored.length === 1 ? "" : "s"}</div>
               </div>

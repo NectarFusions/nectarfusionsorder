@@ -29,6 +29,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { cityStateZip } from "../../src/lib/nationwideShipping.mjs";
 
 const FROM = "NectarFusions <orders@nectar-fusions.com>";
 const OWNER = "info@nectar-fusions.com";
@@ -100,7 +101,7 @@ function customerEmail(o, siteUrl, event) {
         ${o.order_items?.length && o.order_items.every(i => i.item_kind === "hive_sponsorship") ? "Hive Sponsorship" : market ? "Pickup" : o.method === "ship" ? "Shipping" : "Delivery"}
       </div>
       <div style="font-size:16px;font-weight:600;color:#111">${whenLine(o)}</div>
-      ${o.address ? `<div style="font-size:14px;color:${G.brown};margin-top:3px">${esc(o.address)}</div>` : ""}
+      ${o.address ? `<div style="font-size:14px;color:${G.brown};margin-top:3px">${esc(o.address)}${o.zip ? `<br>${esc(cityStateZip(o.city,o.zip))}` : ""}</div>` : ""}
 
       <table style="width:100%;border-collapse:collapse;margin-top:18px">${itemRows(o.order_items)}</table>
 
@@ -191,6 +192,7 @@ function ownerEmail(o, siteUrl, event) {
         <strong>${o.order_items?.length && o.order_items.every(i => i.item_kind === "hive_sponsorship") ? "Hive Sponsorship" : o.method === "market" ? "Pickup" : o.method === "ship" ? "Shipping" : "Delivery"}</strong> — ${whenLine(o)}<br>
         ${esc(o.phone)} · ${esc(o.email)}<br>
         ${o.address ? esc(o.address) + "<br>" : ""}
+        ${o.zip ? esc(cityStateZip(o.city,o.zip)) + "<br>" : ""}
       </div>
 
       <table style="width:100%;border-collapse:collapse;margin-top:14px">${itemRows(o.order_items)}</table>

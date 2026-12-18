@@ -32,6 +32,7 @@ import SpecialEventOrderPage from "./pages/SpecialEventOrderPage";
 import GiftsPage, { GiftsHomepageFeature } from "./pages/GiftsPage";
 import { HOLIDAY_COLLECTIONS, HOLIDAY_COLLECTION_IDS, holidayCollection, holidayCollectionCount, holidayCollectionDiscountCents } from "./lib/holidayCollections.mjs";
 import BulkHoneyPage, { JarReturnCheckout } from "./pages/BulkHoneyPage";
+import { postalZone, isMichiganZip, nationwideEligible, nationwideShippingCents, cityStateZip, stateForZip } from "./lib/nationwideShipping.mjs";
 
 /* ============================================================
    NECTARFUSIONS — ORDER SYSTEM
@@ -13446,14 +13447,20 @@ export default function App() {
   const zone = cat?.zones?.find((z) => z.zips.includes(zip.trim()));
   const subZone = cat?.zones?.find((z) => z.zips.includes(subZip.trim()));
   const outOfArea = method === "delivery" && zip.trim().length === 5 && !zone;
-  const shipsFree = !!cat && (cart.some((item) => item.boxed || item.pairRole || TIN_SIZE_IDS.has(item.size_id) || GLOBE_SIZE_IDS.has(item.size_id)) || price.sub >= cat.shipFreeOver);
+  const hasBulkCart = cart.some((line) => BULK_SIZE_IDS.has(line.size_id));
+  const michiganZip = isMichiganZip(zip);
+  const shippingZipValid = postalZone(zip) !== null;
+  const nationwideCart = nationwideEligible(cart);
+  const shippingAllowed = !hasBulkCart && shippingZipValid && (michiganZip || nationwideCart);
+  const shipsFree = !!cat && michiganZip && (cart.some((item) => item.boxed || item.pairRole || TIN_SIZE_IDS.has(item.size_id) || GLOBE_SIZE_IDS.has(item.size_id)) || price.sub >= cat.shipFreeOver);
   const toShip = cat ? Math.max(0, cat.shipFreeOver - price.sub) : 0;
-  const shippingZipValid = /^(48|49)\d{3}$/.test(zip.trim());
-  const shipFee = cat && !shipsFree ? cat.shipFlatFee : 0;
+  const shipQuote = shippingAllowed && cat
+    ? michiganZip ? (shipsFree ? 0 : cat.shipFlatFee) : nationwideShippingCents(cart, zip) / 100
+    : null;
+  const shipFee = shipQuote ?? 0;
   const fee = marketMode ? 0 : method === "ship" ? shipFee
     : method === "delivery" && zone ? (price.sub >= zone.freeOver ? 0 : zone.fee) : 0;
   const belowMin = method === "delivery" && zone && price.sub < zone.minimum;
-  const hasBulkCart = cart.some((line) => BULK_SIZE_IDS.has(line.size_id));
   const eligible6 = cart.filter((line) => line.size_id.startsWith("bulk-6lb-")).reduce((n,line) => n + line.qty, 0);
   const returned6 = method !== "ship" ? Math.min(eligible6, Math.max(0, Number(jarReturnRequest.sixLb) || 0)) : 0;
   const estimatedJarCredit = returned6 * 4;
@@ -13632,10 +13639,11 @@ export default function App() {
       if (!cust.address.trim()) missing.push("an address");
       if (!cust.city.trim()) missing.push("a city");
       if (zip.length !== 5) missing.push("a ZIP code");
-      else if (method === "ship" && !shippingZipValid) missing.push("a Michigan ZIP code");
+      else if (method === "ship" && !shippingZipValid) missing.push("a valid US ZIP code");
+      else if (method === "ship" && !shippingAllowed) missing.push("shipping-eligible items (4 oz, 7 oz or Holiday Honey Collections outside Michigan)");
     }
   }
-  const canPlace = cart.length && slot && !missing.length && !belowMin && !busy && !(hasBulkCart && method === "ship");
+  const canPlace = cart.length && slot && !missing.length && !belowMin && !busy && !(method === "ship" && !shippingAllowed);
   const unresolvedTypeItems = cart.filter((item) => item.type === "undecided");
   const unavailableTypeItems = cart.filter((item) => {
     if (item.type === "undecided") return false;
@@ -13672,8 +13680,8 @@ export default function App() {
   const fullOrderNotes = [cust.notes?.trim(), giftPackagingNotes, tinNotes, globeNotes, collectionNotes, bulkFlavorNotes, jarReturnNotes, marketCheckoutNote].filter(Boolean).join("\n\n");
 
   async function submit() {
-    if (hasBulkCart && method === "ship") {
-      setErr("6 lb half-gallon honey is available for Market Pickup or eligible Local Delivery only.");
+    if (method === "ship" && !shippingAllowed) {
+      setErr(hasBulkCart ? "Half-gallon honey is available for pickup or eligible local delivery only." : !shippingZipValid ? "Enter a valid US ZIP code." : "Outside Michigan, shipping is available for 4 oz, 7 oz and Holiday Honey Collections only.");
       return;
     }
     if (!canSubmitOrder) {
@@ -16628,9 +16636,7 @@ export default function App() {
               >
                 <span className="display nf-shipping-method-label">SHIPPING</span>
                 <span className="nf-shipping-method-detail">
-                  {shipsFree
-                    ? "FREE Michigan shipping · ships in 2–3 business days"
-                    : `${money(cat.shipFlatFee)} flat-rate Michigan shipping · no minimum`}
+                  {nationwideCart ? "All 50 states · calculated by ZIP code" : "Michigan shipping only for some items in your cart"}
                 </span>
               </button>
             )}
@@ -16639,10 +16645,11 @@ export default function App() {
                 Half-gallon honey is available for <strong>Market Pickup</strong> or <strong>Local Delivery</strong> only.
               </div>
             )}
-            {!shipsFree && !hasBulkCart && (
+            {!hasBulkCart && (
               <div className="nf-shipping-threshold-note" role="status">
-                Shipping is <strong>{money(cat.shipFlatFee)} flat</strong> anywhere in Michigan.
-                Add <strong>{money(toShip)}</strong> more for free shipping at <strong>{money(cat.shipFreeOver)}</strong>.
+                Michigan: <strong>{money(cat.shipFlatFee)} shipping</strong> or free at <strong>{money(cat.shipFreeOver)}</strong>.
+                {michiganZip && !shipsFree && toShip > 0 ? <> Add <strong>{money(toShip)}</strong> more for free Michigan shipping.</> : null}
+                {nationwideCart && !michiganZip ? " Nationwide shipping is calculated at checkout." : ""}
               </div>
             )}
 
@@ -16679,9 +16686,9 @@ export default function App() {
                     <div style={{ marginTop: 5 }}>
                       {hasBulkCart
                         ? "Delivery is not available for this ZIP code. Please select Market Pickup for half-gallon honey."
-                        : shipsFree
-                          ? "Your order qualifies for free shipping to Michigan addresses."
-                          : `Choose Michigan shipping for ${money(cat.shipFlatFee)} flat; free at ${money(cat.shipFreeOver)}.`}
+                        : nationwideCart
+                          ? "Choose shipping to any US state; your rate is calculated by ZIP code."
+                          : "Shipping is available in Michigan for these items; outside Michigan, choose 4 oz, 7 oz or Holiday Honey Collections."}
                     </div>
                     {!hasBulkCart && (
                       <button
@@ -16804,11 +16811,15 @@ export default function App() {
                         onChange={(e) => setCust({ ...cust, city: e.target.value })} />
                       {method === "ship" && (
                         <>
-                          <Field placeholder="Michigan ZIP code" value={zip} maxLength={5} inputMode="numeric"
+                          <Field placeholder="US ZIP code" value={zip} maxLength={5} inputMode="numeric"
                             onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))} />
                           {zip.length === 5 && !shippingZipValid && (
-                            <div className="err" role="status">Shipping is currently available to Michigan addresses only.</div>
+                            <div className="err" role="status">Enter a valid ZIP code in one of the 50 states or DC.</div>
                           )}
+                          {shippingZipValid && !shippingAllowed && (
+                            <div className="err" role="status">Outside Michigan, only 4 oz jars, 7 oz jars and Holiday Honey Collections can ship. Remove other items or choose pickup.</div>
+                          )}
+                          {shipQuote !== null && <div className="nf-shipping-threshold-note" role="status">{stateForZip(zip)} shipping: <strong>{shipQuote === 0 ? "Free" : money(shipQuote)}</strong></div>}
                         </>
                       )}
                     </>
@@ -17064,7 +17075,7 @@ export default function App() {
                   {method !== "market" && (
                     <>
                       <span>{cust.address}</span>
-                      <span>{cust.city}{zip ? `, MI ${zip}` : ""}</span>
+                      <span>{cityStateZip(cust.city, zip)}</span>
                     </>
                   )}
                   {cust.notes && <span className="nf-final-review-notes">Note: {cust.notes}</span>}
@@ -17124,7 +17135,7 @@ export default function App() {
                 {method === "ship" && (
                   <div className="nf-final-review-price-row">
                     <span>Shipping</span>
-                    <strong>{shipFee > 0 ? money(shipFee) : "Free"}</strong>
+                    <strong>{shipQuote === null ? "Enter ZIP" : shipFee > 0 ? money(shipFee) : "Free"}</strong>
                   </div>
                 )}
                 <div className="nf-final-review-grand-total">
@@ -17275,7 +17286,7 @@ export default function App() {
                 {method === "ship" && (
                   <div className="nf-cart-totals-row">
                     <span>Shipping</span>
-                    <strong>{shipFee > 0 ? money(shipFee) : "Free"}</strong>
+                    <strong>{shipQuote === null ? "Enter ZIP" : shipFee > 0 ? money(shipFee) : "Free"}</strong>
                   </div>
                 )}
 
@@ -18407,7 +18418,7 @@ function OrderHelp({ Header, onBack, onOrderFound, initialOrderNo}) {
               ],
               [
                 "Do you ship outside Michigan?",
-                "Current shipping and delivery availability is shown during checkout. Enter your order details to see the options available for your location.",
+                "Yes! We ship 4 oz jars, 7 oz jars and our Holiday Honey Collections to all 50 states. Enter your ZIP code at checkout to see your shipping rate.",
               ],
               [
                 "Are NectarFusions honeys made with artificial flavors or syrups?",
@@ -18941,7 +18952,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
 
     const cityLine = [
       order.city,
-      order.zip ? `MI ${order.zip}` : "",
+      order.zip ? [stateForZip(order.zip), order.zip].filter(Boolean).join(" ") : "",
     ].filter(Boolean).join(", ");
 
     return [order.address, cityLine].filter(Boolean).join(" · ");
@@ -20655,7 +20666,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
                     {(o.city || o.zip) && (
                       <div style={{ fontSize: 12.5, color: c.tan }}>
                         <strong>City / ZIP:</strong>{" "}
-                        {o.city && o.zip ? `${o.city}, MI ${o.zip}` : o.city || o.zip}
+                        {cityStateZip(o.city, o.zip)}
                       </div>
                     )}
                     <div style={{ fontSize: 13, marginTop: 8, lineHeight: 1.55 }}>
@@ -23210,7 +23221,8 @@ function Policy({ Header, onBack, shipOver, shipFlatFee, minutes }) {
         </div>
 
         <div className="card" style={{ padding: 18, marginBottom: 12, borderColor: c.sky }}>
-          <h2>SHIPPING IN MICHIGAN</h2>
+          <h2>NATIONWIDE SHIPPING</h2>
+          <p>We ship 4 oz and 7 oz honey jars and the four Holiday Honey Collections to all 50 states. Shipping outside Michigan is calculated by ZIP code and package size before payment. Other products are available through Michigan fulfillment options.</p>
           <p><strong>{money(shipFlatFee)} flat-rate shipping</strong> anywhere in Michigan on orders under {money(shipOver)}. No minimum order. Orders of <strong>{money(shipOver)} or more ship free.</strong></p>
           <p>Wedding favors, corporate gifts, a case for your café — email us and we&rsquo;ll quote you directly.</p>
           <p><strong>Custom labels on orders:</strong> please contact <a href="mailto:info@nectar-fusions.com" style={{ color: c.sky, fontWeight: 700 }}>info@nectar-fusions.com</a>.</p>

@@ -309,7 +309,7 @@ function CollectionCards({ onAddGift, giftInventory, collectionCount, onOpenCart
       <header className="nf-collection-heading">
         <div className="nf-collection-offer"><strong>$30 each</strong><span>Mix &amp; match any 2 for <b>$55</b></span></div>
         <p>Six 2 oz jars of Michigan raw honey with recipe ideas.</p>
-        <p className="nf-collection-shipping">Shipping added at checkout.</p>
+        <p className="nf-collection-shipping">Nationwide shipping calculated at checkout.</p>
       </header>
       <div className="nf-collection-grid">
         {HOLIDAY_COLLECTIONS.map((collection, index) => {
