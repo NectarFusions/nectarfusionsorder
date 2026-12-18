@@ -16091,7 +16091,7 @@ export default function App() {
           </div>
         </div>}
 
-        {!marketMode && <div className="nf-top-picks-after-builder">
+        {!marketMode && <div id="top-picks" className="nf-top-picks-after-builder" ref={(node) => { if (node && window.location.hash === "#top-picks" && !node.dataset.qrScrolled) { node.dataset.qrScrolled = "true"; requestAnimationFrame(() => node.scrollIntoView({ block: "start" })); } }}>
           <div className="nf-section-row">
             <h2 className="nf-section-title">Top Picks</h2>
             <div className="nf-section-note">Customer favorites</div>
