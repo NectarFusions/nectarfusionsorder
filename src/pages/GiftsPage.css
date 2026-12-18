@@ -388,3 +388,31 @@
 .nf-gift-shopping .nf-snow-globe-card .nf-globe-options span {font-size:14px;line-height:1.25;text-align:center;overflow-wrap:anywhere;}
 .nf-gift-shopping .nf-snow-globe-card .nf-globe-options small {font-size:12px;color:#785b45;}
 @media(max-width:680px){.nf-gift-picker > .nf-photo-choices > div {grid-template-columns:repeat(2,minmax(0,1fr));}.nf-gift-shopping .nf-snow-globe-card .nf-globe-options span {font-size:13px;}}
+
+/* 2026 holiday honey collections */
+.nf-holiday-collections{width:100%;display:grid;gap:1.25rem;text-align:left;}
+.nf-collection-heading{display:grid;gap:.7rem;max-width:850px;margin:0 auto;text-align:center;}
+.nf-collection-heading h2{font:500 clamp(27px,4vw,44px)/1.12 Georgia,serif;color:#203d35;margin:0;}
+.nf-collection-heading p{font-size:16px;line-height:1.6;color:#50483e;margin:0;}
+.nf-collection-offer{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:#203d35;color:#fff;padding:13px 1rem;border-radius:12px;}
+.nf-gift-shopping .nf-collection-offer strong,.nf-gift-shopping .nf-collection-offer b{font-size:1.25rem;color:#fbe2a6;}
+.nf-collection-offer span{font-weight:700;font-size:16px;}
+.nf-collection-heading .nf-collection-shipping{font-size:16px;}
+.nf-collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;}
+.nf-collection-card{border:1px solid #ddd2c2;border-radius:16px;background:#fff;overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 5px 20px #3721150b;}
+.nf-collection-card>img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#f7efdf;}
+.nf-collection-copy{padding:clamp(16px,2.5vw,24px);display:flex;flex:1;flex-direction:column;gap:.85rem;}
+.nf-collection-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
+.nf-collection-title h3{font:500 clamp(25px,3vw,32px)/1.15 Georgia,serif;color:#203d35;margin:0;}
+.nf-gift-shopping .nf-collection-title strong{font-size:1.35rem;color:#74511b;white-space:nowrap;}
+.nf-collection-copy p{margin:0;line-height:1.55;color:#54473b;font-size:16px;}
+.nf-collection-flavors{padding:12px 0;border-top:1px solid #ece5d9;border-bottom:1px solid #ece5d9;}
+.nf-collection-flavors strong{display:block;margin-bottom:6px;color:#203d35;}
+.nf-collection-buy{display:grid;gap:8px;margin-top:auto;}
+.nf-collection-buy p{text-align:center;color:#365749;}
+.nf-collection-buy button{min-height:50px;width:100%;background:#203d35;color:#fff;}
+.nf-collection-buy button:disabled{opacity:.6;cursor:not-allowed;}
+.nf-collection-cart{position:sticky;bottom:0;z-index:3;border:1px solid #d9c5a6;background:#fffdf8;border-radius:12px;box-shadow:0 -4px 24px #261d1520;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+.nf-collection-cart p{margin:4px 0 0;color:#42604f;line-height:1.4;}
+.nf-collection-cart button{flex-shrink:0;min-height:48px;}
+@media(max-width:680px){.nf-collection-grid{grid-template-columns:minmax(0,1fr);gap:16px;}.nf-collection-cart{padding:12px;gap:8px;}.nf-collection-cart button{padding:10px 14px;}.nf-collection-cart strong,.nf-collection-cart p{font-size:16px;}}
