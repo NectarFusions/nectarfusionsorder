@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./GiftsPage.css";
+import { HOLIDAY_COLLECTIONS } from "../lib/holidayCollections.mjs";
 
 const EMAIL = "info@nectar-fusions.com";
 
@@ -268,22 +269,6 @@ function GiftCards({ size, onAddGift, giftInventory }) {
   );
 }
 
-const holidayTin = {
-  name: "Holiday Honey Assortment",
-  flavors: "Cinnamon, Lemon, Madagascar Vanilla, and Original Raw Michigan Honey.",
-};
-
-const tinDesignKeys = {
-  "Red Tartan": "gift-tin-red-tartan",
-  "Winter Holly": "gift-tin-winter-holly",
-  "Candy Cane Green": "gift-tin-candy-cane-green",
-};
-const tinDesignPhotos = {
-  "Red Tartan": "/images/gifts/tin-red-tartan.webp",
-  "Winter Holly": "/images/gifts/tin-holly-christmas.webp",
-  "Candy Cane Green": "/images/gifts/tin-candy-cane.webp",
-};
-
 function GiftChoices({ label, options, value, onChange, photos }) {
   return (
     <fieldset className={photos ? "nf-gift-choices nf-photo-choices" : "nf-gift-choices"}>
@@ -317,58 +302,54 @@ function BearPairGallery() {
   </div>;
 }
 
-const snowGlobeDesigns = [
-  ["snowman","Snowman"],["gingerbread","Gingerbread"],["dog","Christmas Dog"],["santa","Santa"],["nutcracker","Nutcracker"],
-];
-const snowGlobeCards = [
-  ["peace","Peace","webp"],["christmas","Merry Christmas","webp"],["bright","Merry and Bright","webp"],["gold-bow","Gold Bow","jpeg"],
-];
-function SnowGlobeGift({onAddGift,giftInventory}) {
-  const [globe,setGlobe]=useState("");
-  const [card,setCard]=useState("");
-  const stock=giftInventory?.["gift-globe-"+globe];
-  const hasStock=snowGlobeDesigns.some(([id])=>giftInventory?.["gift-globe-"+id]?.available);
-  const ready=Boolean(globe&&card&&stock?.available&&Number(stock.price)===20);
-  return <article className="nf-gifts-featured-card nf-holiday-bear-card nf-snow-globe-card">
-    <div className="nf-bear-gallery">
-      <div className="nf-globe-main-image"><img src="/images/gifts/globe-complete.webp" alt="Complete wrapped 5.5 oz honey gift with a snow globe and holiday card" width="1254" height="1254"/></div>
-      <p className="nf-bear-photo-caption">Gift photo shows the gingerbread globe and gold bow card. Choose your own designs below.</p>
-    </div>
-    <div className="nf-gifts-featured-copy nf-bear-purchase">
-      <h3>5.5 oz Snow Globe Honey Gift</h3><strong className="nf-gifts-price">$20.00</strong>
-      <div className="nf-globe-shipping">Free Michigan shipping</div>
-      <p className="nf-bear-description">One 5.5 oz glass hexagon jar of raw Michigan honey, a festive snow globe and your chosen card, beautifully wrapped and ready to gift.</p>
-      <fieldset className="nf-gift-choices nf-globe-options"><legend>Choose your snow globe</legend><div>
-        {snowGlobeDesigns.map(([id,label])=>{const item=giftInventory?.["gift-globe-"+id];return <button key={id} type="button" aria-pressed={globe===id} onClick={()=>setGlobe(id)}><img src={`/images/gifts/globe-${id}.webp`} alt="" width="1254" height="1254" loading="lazy"/><span>{label}</span>{hasStock&&!item?.available&&<small>Unavailable</small>}</button>})}
-      </div></fieldset>
-      <fieldset className="nf-gift-choices nf-globe-options"><legend>Choose your card</legend><div>
-        {snowGlobeCards.map(([id,label,ext])=><button key={id} type="button" aria-pressed={card===label} onClick={()=>setCard(label)}><img src={`/images/gifts/globe-${id}.${ext}`} alt="" width="1254" height="1254" loading="lazy"/><span>{label}</span></button>)}
-      </div></fieldset>
-      <div className="nf-bear-buy"><button type="button" className="nf-gifts-primary" disabled={!ready} onClick={()=>onAddGift?.("gift-globe-"+globe,{globeCard:card})}>{!hasStock?"Currently unavailable":!globe||!card?"Choose your globe and card":!stock?.available?"Design unavailable":ready?"Add to cart · $20.00":"Price unavailable"}</button>
-      {stock?.available&&<small className="nf-gifts-stock-note">{stock.remaining} available in selected design</small>}</div>
-    </div>
-  </article>;
+function CollectionCards({ onAddGift, giftInventory, collectionCount, onOpenCart }) {
+  const discount = Math.floor(collectionCount / 2) * 5;
+  return (
+    <section className="nf-holiday-collections" aria-labelledby="nf-holiday-collection-title">
+      <header className="nf-collection-heading">
+        <h2 id="nf-holiday-collection-title">NectarFusions® Holiday Honey Collections</h2>
+        <p>Six 2 oz glass hexagon jars of Michigan raw honey, beautifully packaged with recipe inspiration. Choose the perfect gift for someone you love.</p>
+        <div className="nf-collection-offer"><strong>$30 each</strong><span>Mix &amp; match any 2 for <b>$55</b></span></div>
+        <p className="nf-collection-shipping">Shipping calculated separately at checkout.</p>
+      </header>
+      <div className="nf-collection-grid">
+        {HOLIDAY_COLLECTIONS.map(collection => {
+          const stock = giftInventory?.[collection.key];
+          const ready = stock?.available === true && Number(stock.price) === 30;
+          return <article className="nf-collection-card" key={collection.key}>
+            <img src={collection.image} alt={collection.title + " holiday gift set with six labeled 2 oz honey jars"} width="1448" height="1086" loading="lazy" />
+            <div className="nf-collection-copy">
+              <div className="nf-collection-title"><h3>{collection.title}</h3><strong>$30.00</strong></div>
+              <p>{collection.description}</p>
+              <div className="nf-collection-flavors"><strong>Six flavors included</strong><p>{collection.flavors.join(" · ")}</p></div>
+              <div className="nf-collection-buy">
+                <p role="status">{ready ? stock.remaining + (stock.remaining === 1 ? " set available" : " sets available") : "Sold out"}</p>
+                <button type="button" className="nf-gifts-primary" disabled={!ready} onClick={() => onAddGift?.(collection.key)}>{ready ? "Add to cart" : "Sold out"}</button>
+              </div>
+            </div>
+          </article>;
+        })}
+      </div>
+      {collectionCount > 0 && <div className="nf-collection-cart" aria-live="polite">
+        <div><strong>{collectionCount} {collectionCount === 1 ? "gift set" : "gift sets"} · ${(collectionCount * 30 - discount).toFixed(2)}</strong>
+        <p>{collectionCount % 2 === 1 ? "Add one more set to save $5." : "Mix & match savings: $" + discount.toFixed(2)}</p></div>
+        <button type="button" className="nf-gifts-primary" onClick={onOpenCart}>View cart</button>
+      </div>}
+    </section>
+  );
 }
 
-function GiftPicker({ onAddGift, giftInventory }) {
-  const [container, setContainer] = useState("");
-  const [tinDesign, setTinDesign] = useState("");
-  const [category, setCategory] = useState("");
+function GiftPicker({ onAddGift, giftInventory, collectionCount = 0, onOpenCart }) {
+  const [category, setCategory] = useState("collections");
   const [selection, setSelection] = useState("");
   const [bearOption, setBearOption] = useState("single");
   const pairAvailable = giftInventory?.bear6?.available && giftInventory?.bear6cranberry?.available;
-  const tin = holidayTin;
-  const tinKey = tinDesignKeys[tinDesign];
-  const tinStock = giftInventory?.[tinKey];
   return (
     <section className="nf-gift-picker">
       <h1>A Little Piece of Michigan.<br /><em>A Whole Lot of Honey.</em></h1>
-      <GiftChoices label="Choose a gift"
-        photos={{ bears: "/images/gifts/holiday-gift-banner.webp", tins: "/images/gifts/holiday-tin-selection.webp", globes: "/images/gifts/globe-complete.webp" }}
-        options={[[ "bears", "Holiday Bears" ], [ "tins", "Gift Tins" ], ["globes", "Snow Globe Honey Gifts" ]]}
-        value={category} onChange={(next) => {
-          if (next !== category) { setCategory(next); setContainer(""); setTinDesign(""); setSelection(""); setBearOption("single"); }
-        }} />
+      <GiftChoices label="Choose a gift" options={[["collections", "Holiday Honey Collections"], ["bears", "Holiday Bears"]]}
+        value={category} onChange={(next) => { setCategory(next); setSelection(""); setBearOption("single"); }} />
+      {category === "collections" && <CollectionCards onAddGift={onAddGift} giftInventory={giftInventory} collectionCount={collectionCount} onOpenCart={onOpenCart}/>}
       {category === "bears" && <>
         <GiftChoices label="Choose a size" options={[[ "bear6", "6 oz" ], [ "bear13", "13 oz" ]]}
           value={selection} onChange={(next) => { setSelection(next); setBearOption("single"); }} />
@@ -387,33 +368,6 @@ function GiftPicker({ onAddGift, giftInventory }) {
             </div>
           </article>
         ) : selection === "bear13" ? <HolidayBearCard onAddGift={onAddGift} giftInventory={giftInventory}/> : selection && <GiftCards key={selection} size={selection} onAddGift={onAddGift} giftInventory={giftInventory} />}
-      </>}
-      {category === "globes" && <SnowGlobeGift onAddGift={onAddGift} giftInventory={giftInventory}/>}
-      {category === "tins" && <>
-        <article className="nf-gift-tin-detail">
-          <h2>{tin.name}</h2>
-          <strong className="nf-gifts-price">$30.00</strong>
-          <p>{tin.flavors}</p>
-          <p>Includes one wooden honey dipper. Free Michigan shipping.</p>
-          <div className="nf-tin-designs">
-            <GiftChoices label="Choose your tin design" photos={tinDesignPhotos}
-              options={Object.keys(tinDesignPhotos).map(name => [name, name])}
-              value={tinDesign} onChange={setTinDesign} />
-          </div>
-          {tinDesign && <div className="nf-tin-designs"><GiftChoices label="Choose your honey containers"
-            photos={{ "2 oz glass hexagon jars": "/images/gifts/tin-glass-hexagons.webp", "2 oz plastic bears": "/images/gifts/tin-plastic-bears.webp" }}
-            options={[["2 oz glass hexagon jars", "2 oz glass hexagon jars"], ["2 oz plastic bears", "2 oz plastic bears"]]}
-            value={container} onChange={setContainer} /></div>}
-          {tinDesign && container && (
-            <div style={{display:"grid",gap:8,marginTop:16}}>
-              <p role="status" style={{margin:0,fontSize:13}}>{tinStock?.available ? `${tinStock.remaining} available · Free Michigan shipping` : "Currently unavailable"}</p>
-              <button type="button" className="nf-gifts-primary" disabled={!tinStock?.available}
-                onClick={() => onAddGift?.(tinKey, {tinAssortment:tin.name,tinContainer:container})}>
-                {tinStock?.available ? "Add to cart · $30.00" : "Sold out"}
-              </button>
-            </div>
-          )}
-        </article>
       </>}
     </section>
   );
@@ -472,12 +426,12 @@ export function GiftsHomepageFeature({ onHoliday, onBusiness }) {
           <button type="button" className="nf-gifts-quiet" onClick={onBusiness}>White Labels</button>
         </div>
       </div>
-      <img src="/images/gifts/holiday-gift-banner.webp" alt="Two glass honey bears and a wooden dipper nestled in a red and white holiday gift box" />
+      <img src="/images/gifts/holiday-collection-tea.webp" alt="Tea Lovers holiday collection with six glass jars of NectarFusions Michigan raw honey" />
     </section>
   );
 }
 
-export default function GiftsPage({ mode = "overview", Header, styles, onShop, onAddGift, giftInventory, onBusinessApply }) {
+export default function GiftsPage({ mode = "overview", Header, styles, onShop, onAddGift, giftInventory, onBusinessApply, collectionCount, onOpenCart }) {
   const isBusiness = mode === "business";
   return (
     <div className={isBusiness ? "nf nf-gifts-page" : "nf nf-gifts-page nf-gift-shopping"}>
@@ -496,7 +450,7 @@ export default function GiftsPage({ mode = "overview", Header, styles, onShop, o
             <img src="/images/partner-gift-hexagonal.jpg" alt="NectarFusions honey in giftable packaging" />
           </section>
         ) : (
-          <GiftPicker onAddGift={onAddGift} giftInventory={giftInventory} />
+          <GiftPicker onAddGift={onAddGift} giftInventory={giftInventory} collectionCount={collectionCount} onOpenCart={onOpenCart} />
         )}
         {isBusiness && <BusinessOptions onBusinessApply={onBusinessApply} />}
         {isBusiness && <footer className="nf-gifts-footer">

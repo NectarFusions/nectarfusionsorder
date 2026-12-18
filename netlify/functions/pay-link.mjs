@@ -13,6 +13,7 @@
 
 import { square, db, site, ok, bad } from "./_square.mjs";
 import { onlineCheckoutServiceFee } from "./_checkout-fee.mjs";
+import { holidayCollectionDiscountCents, HOLIDAY_COLLECTION_IDS } from "../../src/lib/holidayCollections.mjs";
 
 const typeName = (t) => (t === "spun" ? "Spun" : "Regular");
 
@@ -38,7 +39,7 @@ export default async (req) => {
   if (o.square_link_url) return ok({ url: o.square_link_url });
 
   const lineItems = o.order_items.map((i) => ({
-    name: i.item_kind === "hive_sponsorship" ? `Annual Hive Sponsorship — ${i.flavor_name}` : `${i.size_label} ${typeName(i.type)} — ${i.flavor_name}`,
+    name: i.item_kind === "hive_sponsorship" ? `Annual Hive Sponsorship — ${i.flavor_name}` : HOLIDAY_COLLECTION_IDS.has(i.size_id) ? i.size_label : `${i.size_label} ${typeName(i.type)} — ${i.flavor_name}`,
     quantity: String(i.qty),
     base_price_money: { amount: i.unit_cents, currency: "USD" },
   }));
@@ -54,7 +55,8 @@ export default async (req) => {
   if (!Number.isInteger(promisedJarReturn) || promisedJarReturn > allDiscounts) {
     return bad("Invalid jar return discount. Contact NectarFusions.", 409);
   }
-  const bundleDiscount = allDiscounts - promisedJarReturn;
+  const holidayDiscount = Math.min(Math.max(0, allDiscounts - promisedJarReturn), holidayCollectionDiscountCents(o.order_items));
+  const bundleDiscount = allDiscounts - promisedJarReturn - holidayDiscount;
 
   const checkoutBaseCents =
     Number(o.subtotal_cents || 0) + Number(o.fee_cents || 0);
@@ -63,7 +65,7 @@ export default async (req) => {
   const serviceCharges = [
     ...(o.fee_cents > 0
       ? [{
-          name: "Local delivery",
+          name: o.method === "ship" ? "Shipping" : "Local delivery",
           amount_money: { amount: o.fee_cents, currency: "USD" },
           calculation_phase: "TOTAL_PHASE",
         }]
@@ -81,8 +83,12 @@ export default async (req) => {
     location_id: process.env.SQUARE_LOCATION_ID,
     reference_id: o.order_no,
     line_items: lineItems,
-    ...((bundleDiscount > 0 || promisedJarReturn > 0) && {
+    ...((bundleDiscount > 0 || promisedJarReturn > 0 || holidayDiscount > 0) && {
       discounts: [
+        ...(holidayDiscount > 0 ? [{
+          name: "Holiday Honey Collections — 2 for $55",
+          amount_money: { amount: holidayDiscount, currency: "USD" }, scope: "ORDER",
+        }] : []),
         ...(bundleDiscount > 0 ? [{
           name: "Bundle — 3 for $20",
           amount_money: { amount: bundleDiscount, currency: "USD" }, scope: "ORDER",
