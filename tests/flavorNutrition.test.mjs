@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { getFlavorNutrition, PER_SERVING_NUTRITION } from "../src/lib/flavorNutrition.mjs";
 
 test("storefront and bulk alias names resolve", () => {
-  for (const name of ["Original", "Raw Michigan Honey", "Ceylon Cinnamon", "Madagascar Vanilla", "Lemon", "Elderberry", "Espresso", "Cocoa", "Wild Cranberry", "Gingerbread", "Candy Cane", "Peppermint Bark", "Jalapeño Lime", "Hot Thai Pepper", "Hot Thai Chili", "Chipotle", "Pumpkin Pie Spice", "Smoked Applewood", "Raspberry", "Strawberry", "Peach", "Dragonfruit", "Blueberry", "Passion Fruit", "Pomegranate", "Açaí", "Butterfly Pea Flower"]) {
+  for (const name of ["Original", "Raw Michigan Honey", "Ceylon Cinnamon", "Madagascar Vanilla", "Lemon", "Elderberry", "Espresso", "Cocoa", "Wild Cranberry", "Gingerbread", "Candy Cane", "Peppermint Bark", "Jalapeño Lime", "Hot Thai Pepper", "Hot Thai Chili", "Chipotle", "Pumpkin Pie Spice", "Smoked Applewood", "Applewood", "Raspberry", "Strawberry", "Peach", "Dragonfruit", "Blueberry", "Passion Fruit", "Pomegranate", "Açaí", "Butterfly Pea Flower"]) {
     assert.ok(getFlavorNutrition(name), name);
     assert.equal(getFlavorNutrition(name).nutrition, PER_SERVING_NUTRITION);
   }

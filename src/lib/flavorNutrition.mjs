@@ -24,7 +24,7 @@ const records = [
   [["lime jalapeno", "jalapeno lime"], "Raw Michigan honey, organic lime powder, jalapeño powder."],
   [["smoked chipotle", "smoky chipotle", "smokey chipotle", "chipotle"], "Raw honey, organic chipotle powder."],
   [["thai hot pepper", "hot thai pepper", "hot thai chili", "thai hot chili", "thai chili", "thai pepper", "chili", "chili pepper"], "Raw honey, chili powder.", "Please contact us for the chili powder ingredient details."],
-  [["applewood smoked", "smoked applewood", "applewood smoke"], "Raw honey, applewood smoke."],
+  [["applewood", "applewood smoked", "smoked applewood", "applewood smoke"], "Raw honey, applewood smoke."],
   [["pumpkin spice", "pumpkin pie spice"], "Raw Michigan honey, pumpkin pie spice.", "Please contact us for the spice blend ingredient details."],
   [["gingerbread"], "Raw honey, ginger, cinnamon, clove, nutmeg, black pepper, allspice."],
   [["candy cane"], "Raw honey, candy canes (sugar, corn syrup, natural flavor, Red 40)."],
