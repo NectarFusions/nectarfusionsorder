@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import * as api from "./lib/api";
 import { MarketProductSearch } from "./components/MarketProductSearch";
+import FlavorNutritionInfo from "./components/FlavorNutritionInfo";
 import { MarketBundle, MarketFavorites, MarketServingIdeas } from "./components/MarketSalesExtras";
 import { buildHoneyClubFulfillmentEntries, getUpcomingFulfillmentEntries } from "./lib/honeyClubFulfillment";
 import { getPartnerStoreCartCount } from "./lib/partnerStoreCart";
@@ -16197,6 +16198,7 @@ export default function App() {
                   )}
 
                   <div className="nf-top-image-shell">
+                    <FlavorNutritionInfo name={flavor.name} />
                     {image ? (
                       <img
                         src={image}
@@ -16465,6 +16467,7 @@ export default function App() {
                   }`}
                 >
                   <div className="nf-pick-image-wrap">
+                    <FlavorNutritionInfo name={f.name} />
                     {inCart && (
                       <span className="nf-pick-selected-badge">
                         In Your Order · {quantityInCart}

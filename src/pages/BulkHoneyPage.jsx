@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./BulkHoneyPage.css";
+import FlavorNutritionInfo from "../components/FlavorNutritionInfo";
 
 // Five best-selling *active* infusions ranked by units sold in the existing
 // NectarFusions order records (November 2026 snapshot). All five share ONE
@@ -146,6 +147,7 @@ export default function BulkHoneyPage({ Header, styles, catalog, cart, onShop, o
                   </div>
                   {/* nf-half-gallon-photo-v1: user-supplied 6 lb jar photo, shared reference for both product types */}
                   <figure className="nf-bulk-product-photo">
+                    {(!isInfused || infusion) && <FlavorNutritionInfo name={isInfused ? infusion : "Original"} />}
                     <img
                       src="/images/bulk/half-gallon-honey-jar.webp"
                       alt="Wide-mouth glass jar filled with golden honey and topped with a gold lid"
