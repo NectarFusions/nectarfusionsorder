@@ -13,7 +13,7 @@
 
 import { square, db, site, ok, bad } from "./_square.mjs";
 import { retailFulfillmentCharges } from "./_checkout-fee.mjs";
-import { holidayCollectionDiscountCents, HOLIDAY_COLLECTION_IDS } from "../../src/lib/holidayCollections.mjs";
+import { legacyHolidayCollectionDiscountCents, HOLIDAY_COLLECTION_IDS } from "../../src/lib/holidayCollections.mjs";
 
 const typeName = (t) => (t === "spun" ? "Spun" : "Regular");
 
@@ -55,7 +55,7 @@ export default async (req) => {
   if (!Number.isInteger(promisedJarReturn) || promisedJarReturn > allDiscounts) {
     return bad("Invalid jar return discount. Contact NectarFusions.", 409);
   }
-  const holidayDiscount = Math.min(Math.max(0, allDiscounts - promisedJarReturn), holidayCollectionDiscountCents(o.order_items));
+  const holidayDiscount = Math.min(Math.max(0, allDiscounts - promisedJarReturn), legacyHolidayCollectionDiscountCents(o.order_items));
   const bundleDiscount = allDiscounts - promisedJarReturn - holidayDiscount;
 
   // The merchant absorbs Square's processing cost; customers only pay

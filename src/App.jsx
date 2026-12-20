@@ -31,7 +31,7 @@ import AdminOrderDeliveryButton from "./pages/AdminOrderDeliveryButton";
 import AdminFulfillmentTimeline from "./components/AdminFulfillmentTimeline";
 import SpecialEventOrderPage from "./pages/SpecialEventOrderPage";
 import GiftsPage, { GiftsHomepageFeature } from "./pages/GiftsPage";
-import { HOLIDAY_COLLECTIONS, HOLIDAY_COLLECTION_IDS, holidayCollection, holidayCollectionCount, holidayCollectionDiscountCents } from "./lib/holidayCollections.mjs";
+import { HOLIDAY_COLLECTIONS, HOLIDAY_COLLECTION_IDS, HOLIDAY_COLLECTION_PRICE, holidayCollection, holidayCollectionCount } from "./lib/holidayCollections.mjs";
 import BulkHoneyPage, { JarReturnCheckout } from "./pages/BulkHoneyPage";
 import { postalZone, isMichiganZip, nationwideEligible, nationwideShippingCents, cityStateZip, stateForZip } from "./lib/nationwideShipping.mjs";
 
@@ -13319,7 +13319,7 @@ export default function App() {
     } else {
     const gift = [...GIFT_VARIANTS, ...TIN_VARIANTS, ...GLOBE_VARIANTS, ...COLLECTION_VARIANTS].find((variant) => variant.key === giftKey);
     if (!gift || !giftInventory[giftKey]?.available) return;
-    if (HOLIDAY_COLLECTION_IDS.has(gift.sizeId) && Number(giftInventory[giftKey].price) !== 30) return;
+    if (HOLIDAY_COLLECTION_IDS.has(gift.sizeId) && Number(giftInventory[giftKey].price) !== HOLIDAY_COLLECTION_PRICE) return;
     if (TIN_SIZE_IDS.has(gift.sizeId) && (giftOptions?.tinAssortment !== "Holiday Honey Assortment" || !["2 oz glass hexagon jars", "2 oz plastic bears"].includes(giftOptions?.tinContainer))) return;
     if (gift.sizeId === "gift-bear-13oz" && (!validBearPresentation(giftOptions) || Number(giftInventory[giftKey].price)!==35)) return;
     if (GLOBE_SIZE_IDS.has(gift.sizeId) && (!validGlobeCard(giftOptions?.globeCard) || Number(giftInventory[giftKey].price)!==20)) return;
@@ -13438,11 +13438,10 @@ export default function App() {
     const bundles = Math.floor(jars / B.count);
     const loose = jars - bundles * B.count;
     const unitPrice = (x) => x.pairRole === "raw" ? 19.50 : x.pairRole === "cranberry" ? 19.49 : x.boxed ? 28.99 : sizeOf(x.size_id).price;
-    const holidaySavings = holidayCollectionDiscountCents(cart) / 100;
     const sub = bundles * B.price + loose * sizeOf(B.size).price +
-      cart.filter((x) => x.size_id !== B.size).reduce((s, x) => s + x.qty * unitPrice(x), 0) - holidaySavings;
+      cart.filter((x) => x.size_id !== B.size).reduce((s, x) => s + x.qty * unitPrice(x), 0);
     const full = cart.reduce((s, x) => s + x.qty * unitPrice(x), 0);
-    return { sub, saved: full - sub, bundles, jars, holidaySavings };
+    return { sub, saved: full - sub, bundles, jars };
   }, [cart, cat, B.size, B.count, B.price]);
 
   const zone = cat?.zones?.find((z) => z.zips.includes(zip.trim()));
@@ -17119,7 +17118,7 @@ export default function App() {
                 </div>
                 {price.saved > 0 && (
                   <div className="nf-final-review-price-row">
-                    <span>{price.holidaySavings > 0 ? "Bundle savings (including holiday sets)" : "Bundle discount"}</span>
+                    <span>Bundle discount</span>
                     <strong>−{money(price.saved)}</strong>
                   </div>
                 )}
@@ -17281,7 +17280,7 @@ export default function App() {
 
                 {price.saved > 0 && (
                   <div className="nf-cart-totals-row nf-cart-discount-row">
-                    <span>{price.holidaySavings > 0 ? "Bundle savings (including holiday sets)" : "Bundle discount"}</span>
+                    <span>Bundle discount</span>
                     <strong>−{money(price.saved)}</strong>
                   </div>
                 )}

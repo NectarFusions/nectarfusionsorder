@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./GiftsPage.css";
-import { HOLIDAY_COLLECTIONS } from "../lib/holidayCollections.mjs";
+import { HOLIDAY_COLLECTIONS, HOLIDAY_COLLECTION_PRICE } from "../lib/holidayCollections.mjs";
 
 const EMAIL = "info@nectar-fusions.com";
 
@@ -303,22 +303,21 @@ function BearPairGallery() {
 }
 
 function CollectionCards({ onAddGift, giftInventory, collectionCount, onOpenCart }) {
-  const discount = Math.floor(collectionCount / 2) * 5;
   return (
     <section className="nf-holiday-collections" aria-label="NectarFusions® Holiday Honey Collections">
       <header className="nf-collection-heading">
-        <div className="nf-collection-offer"><strong>$30 each</strong><span>Mix &amp; match any 2 for <b>$55</b></span></div>
+        <div className="nf-collection-offer"><strong>${HOLIDAY_COLLECTION_PRICE} each</strong></div>
         <p>Six 2 oz jars of Michigan raw honey with recipe ideas.</p>
         <p className="nf-collection-shipping">Nationwide shipping calculated at checkout.</p>
       </header>
       <div className="nf-collection-grid">
         {HOLIDAY_COLLECTIONS.map((collection, index) => {
           const stock = giftInventory?.[collection.key];
-          const ready = stock?.available === true && Number(stock.price) === 30;
+          const ready = stock?.available === true && Number(stock.price) === HOLIDAY_COLLECTION_PRICE;
           return <article className="nf-collection-card" key={collection.key}>
             <img src={collection.image} alt={collection.title + " holiday gift set with six labeled 2 oz honey jars"} width="1448" height="1086" loading={index === 0 ? "eager" : "lazy"} />
             <div className="nf-collection-copy">
-              <div className="nf-collection-title"><h2>{collection.title}</h2><strong>$30</strong></div>
+              <div className="nf-collection-title"><h2>{collection.title}</h2><strong>${HOLIDAY_COLLECTION_PRICE}</strong></div>
               <details className="nf-collection-flavors"><summary>What's inside</summary><p>{collection.flavors.join(" · ")}</p><p>{collection.description}</p></details>
               <div className="nf-collection-buy">
                 <p role="status">{ready ? stock.remaining + (stock.remaining === 1 ? " set available" : " sets available") : "Sold out"}</p>
@@ -329,8 +328,7 @@ function CollectionCards({ onAddGift, giftInventory, collectionCount, onOpenCart
         })}
       </div>
       {collectionCount > 0 && <div className="nf-collection-cart" aria-live="polite">
-        <div><strong>{collectionCount} {collectionCount === 1 ? "gift set" : "gift sets"} · ${(collectionCount * 30 - discount).toFixed(2)}</strong>
-        <p>{collectionCount % 2 === 1 ? "Add one more set to save $5." : "Mix & match savings: $" + discount.toFixed(2)}</p></div>
+        <div><strong>{collectionCount} {collectionCount === 1 ? "gift set" : "gift sets"} · ${(collectionCount * HOLIDAY_COLLECTION_PRICE).toFixed(2)}</strong></div>
         <button type="button" className="nf-gifts-primary" onClick={onOpenCart}>View cart</button>
       </div>}
     </section>

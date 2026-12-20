@@ -60,4 +60,6 @@ export const HOLIDAY_COLLECTIONS = [
 export const HOLIDAY_COLLECTION_IDS = new Set(HOLIDAY_COLLECTIONS.map(c => c.key));
 export const holidayCollection = id => HOLIDAY_COLLECTIONS.find(c => c.key === id);
 export const holidayCollectionCount = items => items.reduce((n,item) => HOLIDAY_COLLECTION_IDS.has(item.size_id) ? n + item.qty : n, 0);
-export const holidayCollectionDiscountCents = items => Math.floor(holidayCollectionCount(items) / 2) * 500;
+export const HOLIDAY_COLLECTION_PRICE = 25;
+// Preserve discounts on previously placed $30 orders only. New collections have no bundle discount.
+export const legacyHolidayCollectionDiscountCents = items => Math.floor(holidayCollectionCount(items.filter(item => Number(item.unit_cents) === 3000)) / 2) * 500;
