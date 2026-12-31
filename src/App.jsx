@@ -19,6 +19,7 @@ import MarketConfirmationPage from "./pages/MarketConfirmationPage";
 import ReviewsPage, { HONEY_HIVE_URL, ReviewHomeCard, MarketBeeRating } from "./pages/ReviewsPage";
 import AdminReviewsPanel from "./pages/AdminReviewsPanel";
 import AdminFlavorRequestsPanel from "./pages/AdminFlavorRequestsPanel";
+import AdminCommunityRecipes from "./pages/AdminCommunityRecipes";
 import AdminLotTracking from "./pages/AdminLotTracking";
 import AdminShippingLabels from "./pages/AdminShippingLabels";
 import AdminNewsletterStudio from "./pages/AdminNewsletterStudio";
@@ -14490,6 +14491,7 @@ export default function App() {
       <a className="btn ghost" href="/bulk-honey" onClick={(event) => handlePublicLink(event, "bulkHoney")}>Bulk &amp; Rewards</a>
       <a className="btn ghost" href="/about" onClick={(event) => handlePublicLink(event, "about")}>About</a>
       <a className="btn ghost" href="/stories">Stories</a>
+      <a className="btn ghost" href="/submit-recipe">Share a Recipe</a>
       <a className="btn ghost" href="/find-us" onClick={(event) => handlePublicLink(event, "find")}>Find Us</a>
       <a className="btn ghost" href="/honey-club" onClick={(event) => handlePublicLink(event, "subscribe")}>Honey Club</a>
       <button className="btn ghost" onClick={() => { pushMyNectarFusionsUrl(); setView("myNectarFusions"); }}>My NectarFusions</button>
@@ -19627,6 +19629,7 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
         ["homepage", "Homepage Image"],
         ["topPicks", "Top Picks"],
         ["reviews", "Reviews"],
+        ["communityRecipes", "Community Cookbook"],
         ["newsletter", "Newsletter"],
       ],
     },
@@ -19869,6 +19872,8 @@ function Admin({ cat, reload, Header, onExit, onSignOut }) {
         {adminTab === "reviews" && (
           <AdminReviewsPanel flavors={cat.flavors ?? []} />
         )}
+
+        {adminTab === "communityRecipes" && <AdminCommunityRecipes readOnly={fulfillmentPreviewReadOnly} />}
 
         {adminTab === "lotTracking" && <AdminLotTracking readOnly={fulfillmentPreviewReadOnly} />}
 

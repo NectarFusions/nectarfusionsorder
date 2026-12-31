@@ -28,3 +28,6 @@
 /bulk-honey              /index.html   200
 
 /market                 /index.html   200
+
+/submit-recipe          /index.html   200
+/submit-recipe/         /index.html   200
