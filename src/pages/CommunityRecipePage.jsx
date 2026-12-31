@@ -74,12 +74,12 @@ export default function CommunityRecipePage() {
     {status ? <section className="cr-success" aria-labelledby="recipe-sent" style={{overflowWrap:"anywhere"}}>
       <div className="cr-success-mark" aria-hidden="true">✓</div>
       <h1 id="recipe-sent" tabIndex={-1} ref={node=>{if(node)node.focus({preventScroll:true})}} style={{font:"500 clamp(36px,5vw,54px)/1.1 Georgia,serif",margin:0}}>Recipe submitted!</h1>
-      <p>Thank you for sharing <strong>{status}</strong> with us! We’ll review your recipe for the community cookbook and may email you if it’s selected.</p>
+      <p>Thank you for sharing <strong>{status}</strong> with us!</p>
       <div style={{background:"white",border:"1px solid #e5d9c9",borderRadius:18,padding:"26px 20px",width:"100%"}}>
         <h2 style={{fontSize:32}}>Stay up to date</h2>
-        <p>Save your favorite honey flavors, follow your orders and check your Honey Club details with My NectarFusions.</p>
+        <p>Create an account to stay up to date and see if your recipe is selected for the NectarFusions® Community Cookbook.</p>
         <a href="/my" className="cr-primary" style={{color:"#241b13",margin:"8px 0 12px"}}>Create an account or sign in →</a>
-        <small style={{display:"block"}}>Enter your email on the next page for a secure sign-in link. An account is optional.</small>
+        <small style={{display:"block"}}>Use the same email you submitted with your recipe, then open My Recipes. An account is optional.</small>
       </div>
       <button type="button" className="cr-secondary" onClick={another}>Submit another recipe</button>
       <a href="/">Explore our honeys</a>

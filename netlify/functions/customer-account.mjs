@@ -280,8 +280,19 @@ export default async (req) => {
     const action = String(body.action || "context");
 
     if (action === "context" || action === "bootstrap") {
+      let cookbookRecipes = null;
+      if (user.email_confirmed_at && user.email) {
+        try {
+          const result = await admin.from("community_recipe_submissions")
+            .select("recipe_title,created_at,status")
+            .eq("contact_email", normalizeEmail(user.email))
+            .order("created_at", {ascending:false});
+          if (!result.error) cookbookRecipes = result.data || [];
+        } catch { /* Keep the rest of the account available. */ }
+      }
       return json(200, {
         ok: true,
+        cookbookRecipes,
         ...(await loadContext(admin, ensured.account, ensured.email, ensured.linkedCustomerIds)),
       });
     }
