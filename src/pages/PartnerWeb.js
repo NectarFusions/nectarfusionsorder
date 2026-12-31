@@ -146,7 +146,18 @@ export default async function mount(host){
    }
    note(info,'Prices follow your selected frequency. Standard infusions in 5 gallons start at the displayed price. Premium and bulk orders require confirmation.');
    more(order,'How much honey will I use?','At ½ oz by weight per drink, a half gallon makes about 192 drinks, 3.5 gallons makes 1,344 and 5 gallons makes 1,920. Actual yield varies.');
-   more(order,'Monthly supply and delivery','Six monthly orders, with no automatic renewal. We confirm availability and billing separately. Complimentary local delivery starts at $150 within 10 miles, $250 within 20 miles and $400 within 30 miles. Ask for a quote beyond 30 miles.');
+   const deliveryInfo=more(order,'Free local delivery','Delivery is free when your honey order meets the minimum for your location.');
+   const tiers=el(deliveryInfo,'table');
+   const headers=el(tiers,'tr');
+   el(headers,'th','Distance',{scope:'col'});
+   el(headers,'th','Minimum honey order',{scope:'col'});
+   for(const [distance,minimum] of [['Up to 10 miles',150],['Over 10 to 20 miles',250],['Over 20 to 30 miles',400]]){
+    const tier=el(tiers,'tr');
+    el(tier,'td',distance);
+    el(tier,'td',cash(minimum));
+   }
+   note(deliveryInfo,'For smaller orders, ask about pickup or an existing route. Beyond 30 miles, request a delivery quote.');
+   more(order,'Monthly supply','Six monthly orders, with no automatic renewal. We confirm availability and billing separately.');
    field(details,'schedule','Monthly delivery and billing day');
   }else more(order,'Retail pricing','Each 6 oz jar costs $8.25 wholesale. Suggested shelf price $15. Four cases total $198.');
  }
@@ -194,7 +205,7 @@ export default async function mount(host){
   visible('schedule',monthly);visible('trial_mix_details',raw.trial_mix==='custom');
   visible('delivery',!!raw.fulfillment&&raw.fulfillment!=='pickup');
   pickup.hidden=!raw.fulfillment||raw.fulfillment==='pickup';
-  pickup.textContent=raw.fulfillment==='local'&&cafe?'We’ll confirm the delivery route and eligibility by address.':'We’ll confirm any shipping or delivery charges before payment.';
+  pickup.textContent=raw.fulfillment==='local'&&cafe?'We’ll check your address and order subtotal to confirm whether you qualify for free delivery.':'We’ll confirm any shipping or delivery charges before payment.';
   for(const r of rows)if(r.custom){
    const other=raw[r.l]==='other';r.custom.parentElement.hidden=!other;
    if(other)raw[r.l]=r.custom.value
