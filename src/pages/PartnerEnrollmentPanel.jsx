@@ -11,10 +11,10 @@ export default function PartnerEnrollmentPanel(){
  function submit(e){e.preventDefault();act("submit",async()=>{const data=await pdfUpload(file);const result=await request("submit",{kind,...data});setRows(old=>[result.row,...old.filter(r=>r.id!==result.row.id)]);setNotice(result.duplicate?"This document is already submitted. Use its existing order below.":"Your signed document has been submitted. "+(result.row.status==="ready_to_pay"?"Your order is ready for payment below.":"We will confirm the order and payment eligibility."));setFile(null);setFileKey(x=>x+1);});}
  return <section style={{border:"1px solid #d7e2dc",borderRadius:16,padding:18,marginBottom:18,background:"#fff",color:"#233f35"}}>
    <h2 style={{margin:"0 0 6px"}}>Partner enrollment & order forms</h2>
-   <p>Download the form for your partnership, complete and sign it, then submit your saved PDF once. Already have the form from NectarFusions? Upload it directly.</p>
+   <p>For café and retail requests, <a href="/partner-forms">complete your form online</a>. For other programs, download and return a signed PDF. Already have the form from NectarFusions? Upload it directly.</p>
    <form onSubmit={submit} style={{display:"grid",gap:12,maxWidth:720}}>
      <label>Partnership / order type<select value={kind} onChange={e=>setKind(e.target.value)} style={{display:"block",width:"100%",padding:9}}>{Object.entries(FORMS).map(([id,f])=><option key={id} value={id}>{f.label}</option>)}</select></label>
-     <button type="button" className="btn ghost" disabled={!!busy||!templates.some(t=>t.form_kind===kind)} onClick={()=>act("template",async()=>downloadPdf(await request("template",{kind})))}>Download fillable PDF</button>
+     <button type="button" className="btn ghost" disabled={!!busy||!templates.some(t=>t.form_kind===kind)} onClick={()=>["cafe","retail","trial"].includes(kind)?location.assign("/partner-forms/"+kind):act("template",async()=>downloadPdf(await request("template",{kind})))}>{["cafe","retail","trial"].includes(kind)?"Open current online form":"Download fillable PDF"}</button>
      {!templates.some(t=>t.form_kind===kind)&&<small>Use the signed PDF supplied by NectarFusions if the online template is not yet published.</small>}
      <label>Completed and signed PDF<input key={fileKey} required type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0]||null)} style={{display:"block",maxWidth:"100%"}}/></label>
      <small>Do not include payment card or banking information. Save the completed PDF before uploading.</small>

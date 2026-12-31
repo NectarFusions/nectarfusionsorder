@@ -31,3 +31,12 @@
 
 /submit-recipe          /index.html   200
 /submit-recipe/         /index.html   200
+
+/partner-forms  /index.html  200
+/partner-forms/  /index.html  200
+/partner-forms/cafe  /index.html  200
+/partner-forms/cafe/  /index.html  200
+/partner-forms/retail  /index.html  200
+/partner-forms/retail/  /index.html  200
+/partner-forms/trial  /index.html  200
+/partner-forms/trial/  /index.html  200

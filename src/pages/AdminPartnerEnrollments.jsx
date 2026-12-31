@@ -1,3 +1,4 @@
+import WebOrderList from "./WebOrderList";
 import {useEffect,useState} from "react";
 import {partnerEnrollmentRequest as request} from "../lib/api";
 import {FORMS} from "../lib/partnerEnrollmentCore.mjs";
@@ -10,6 +11,7 @@ export default function AdminPartnerEnrollments(){
  const selection=rows.find(r=>r.id===selected);
  const choose=row=>{setSelected(row.id);setConfirmed(false);setTotal(row.fields?.total||"");};
  return <section className="nf-apc-card" style={{display:"grid",gap:14}}>
+  <WebOrderList admin />
   <div className="nf-apc-head"><div><h3>Partner enrollments</h3><p>Signed documents, exact order specifications, notification status and payment readiness.</p></div><button className="nf-apc-btn" disabled={!!busy} onClick={()=>act("load",load)}>Refresh</button></div>
   {error&&<div className="nf-apc-message error" role="alert">{error}</div>}{notice&&<div className="nf-apc-message success" role="status">{notice}</div>}
   <details><summary>Manage private downloadable templates ({templates.length}/7)</summary>

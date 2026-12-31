@@ -153,7 +153,10 @@ if (!rootElement) {
 } else {
   const root = ReactDOM.createRoot(rootElement);
 
-  if (window.location.pathname.replace(/\/+$/, "") === "/submit-recipe") {
+  if (/^\/partner-forms(?:\/(?:trial|retail|cafe))?\/?$/.test(location.pathname)) {
+    import("./pages/PartnerWeb.js").then(({default:mount})=>mount(rootElement))
+      .catch(()=>{location.replace("/partner/login")});
+  } else if (window.location.pathname.replace(/\/+$/, "") === "/submit-recipe") {
     import("./pages/CommunityRecipePage.jsx")
       .then(({ default: CommunityRecipePage }) => {
         root.render(<React.StrictMode><ErrorBoundary><CommunityRecipePage /></ErrorBoundary></React.StrictMode>);
