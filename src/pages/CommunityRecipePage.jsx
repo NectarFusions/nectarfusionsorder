@@ -60,18 +60,32 @@ export default function CommunityRecipePage() {
       const response=await fetch("/.netlify/functions/recipe-submit",{method:"POST",body:payload});
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.submitted)throw new Error(data.error||"Your recipe could not be saved. Please try again.");
-      setStatus(form.title);window.scrollTo({top:0,behavior:"smooth"});
+      setStatus(form.title);document.title="Recipe submitted! | NectarFusions®";window.scrollTo({top:0,behavior:"smooth"});
     }catch(err){setError(err.message); }finally{submitLock.current=false;setSaving(false);}
   }
   function another() {
+    document.title="Share Your Recipe | NectarFusions® Community Cookbook";
     setForm({...EMPTY,contributorName:form.contributorName,email:form.email,creditName:form.creditName});
     setPhotos([]);setStatus("");setError("");setPreview(false);start.current=Date.now();
     window.scrollTo({top:0,behavior:"smooth"});
   }
   return <main className="cr-site">
     <header className="cr-header"><a href="/" className="cr-brand"><img src="/logo.png" alt=""/> <span>NectarFusions®</span></a><a href="/" className="cr-home">Back to the honey shop <span aria-hidden="true">↗</span></a></header>
+    {status ? <section className="cr-success" aria-labelledby="recipe-sent" style={{overflowWrap:"anywhere"}}>
+      <div className="cr-success-mark" aria-hidden="true">✓</div>
+      <h1 id="recipe-sent" tabIndex={-1} ref={node=>{if(node)node.focus({preventScroll:true})}} style={{font:"500 clamp(36px,5vw,54px)/1.1 Georgia,serif",margin:0}}>Recipe submitted!</h1>
+      <p>Thank you for sharing <strong>{status}</strong> with us! We’ll review your recipe for the community cookbook and may email you if it’s selected.</p>
+      <div style={{background:"white",border:"1px solid #e5d9c9",borderRadius:18,padding:"26px 20px",width:"100%"}}>
+        <h2 style={{fontSize:32}}>Stay up to date</h2>
+        <p>Save your favorite honey flavors, follow your orders and check your Honey Club details with My NectarFusions.</p>
+        <a href="/my" className="cr-primary" style={{color:"#241b13",margin:"8px 0 12px"}}>Create an account or sign in →</a>
+        <small style={{display:"block"}}>Enter your email on the next page for a secure sign-in link. An account is optional.</small>
+      </div>
+      <button type="button" className="cr-secondary" onClick={another}>Submit another recipe</button>
+      <a href="/">Explore our honeys</a>
+    </section> : <>
     <section className="cr-hero"><div className="cr-hero-content"><p className="cr-kicker">FROM YOUR KITCHEN TO OUR COOKBOOK</p><h1>Good things<br/>grow <em>together.</em></h1><p>What delicious creation have you made with NectarFusions honey? Share your original recipe for a chance to be featured in our community cookbook.</p><a href="#recipe-form" className="cr-primary">Share my recipe <span aria-hidden="true">↓</span></a></div><div className="cr-hero-image" role="img" aria-label="NectarFusions artisan honey"><span>Made with honey.<br/>Shared with love.</span></div></section>
-    {status?<section className="cr-success" role="status"><div className="cr-success-mark" aria-hidden="true">✓</div><h2>Sweet! You're part of the story.</h2><p>We've received <strong>{status}</strong> for review. Selected contributors may be contacted at the email they provided. Thanks for sharing a little piece of your kitchen with us!</p><button className="cr-primary" onClick={another}>Submit another recipe →</button><a href="/">Explore our honeys</a></section>:<section id="recipe-form" className="cr-workspace">
+    <section id="recipe-form" className="cr-workspace">
       <div className="cr-intro"><p className="cr-kicker">THE COMMUNITY COOKBOOK</p><h2>Let's make something delicious.</h2><p>Share as many original recipes as you like, one submission at a time. A few ingredients, a few steps and a dash of creativity are all it takes.</p></div>
       <div className="cr-layout"><form className="cr-form" onSubmit={submit}>
         <section className="cr-section"><h3><span aria-hidden="true">01</span> The recipe</h3><div className="cr-fields">
@@ -112,7 +126,7 @@ export default function CommunityRecipePage() {
         {preview&&<div className="cr-mobile-only"><RecipeSheet recipe={recipe} photos={photoUrls}/></div>}
         <button className="cr-primary cr-submit" type="submit" disabled={saving}>{saving?"Saving your recipe…":"Submit my recipe"} <span aria-hidden="true">→</span></button><p className="cr-muted cr-note">Every recipe is reviewed before it can be selected for publication.</p>
       </form><aside className="cr-preview"><p className="cr-kicker">A LITTLE PREVIEW</p><h3>Your cookbook page</h3><p className="cr-muted">See your creation take shape as you write. Final published pages may be edited for layout and clarity.</p><RecipeSheet recipe={recipe} photos={photoUrls}/></aside></div>
-    </section>}
+    </section></>}
     <footer className="cr-footer"><img src="/logo.png" alt=""/><div><strong>NectarFusions®</strong><p>Michigan honey. A community of delicious ideas.</p></div><a href="/">Visit the shop</a></footer>
   </main>;
 }
