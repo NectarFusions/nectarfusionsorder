@@ -1,3 +1,4 @@
+import WebOrderList from "./WebOrderList";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import PartnerEventsPanel from "./PartnerEventsPanel";
@@ -1504,6 +1505,7 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
 
             {access.kind === "partner" && (
               <>
+                <WebOrderList />
                 {showPasswordSetup && (
                   <section className="nf-partner-password-setup">
                     <div className="nf-modern-kicker">
@@ -2034,16 +2036,8 @@ export default function PartnerPortalPage({ Header, styles, onBack }) {
 
             {access.kind === "unauthorized" && (
               <div className="nf-partner-portal-status">
-                <div className="nf-modern-kicker">
-                  Access not connected
-                </div>
-                <h2 className="nf-partner-dashboard-title">
-                  Partner Access Is Not Enabled
-                </h2>
-                <p>
-                  This Supabase login is valid, but it is not connected to an
-                  active approved NectarFusions partner account.
-                </p>
+                <WebOrderList />
+                <p>Additional partner tools are available when NectarFusions approves your business account.</p>
 
                 {error && (
                   <div
