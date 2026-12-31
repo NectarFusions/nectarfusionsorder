@@ -87,7 +87,7 @@ export default async function mount(host){
   }
   return group
  }
- const cash=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+ const cash=n=>'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(Number(n))?0:2,maximumFractionDigits:2});
  const rows=[];
  const preferred=['Madagascar Vanilla','Ceylon Cinnamon','Original Raw'];
  const other=flavors.filter(f=>!preferred.includes(f));
@@ -183,7 +183,7 @@ export default async function mount(host){
  const honey=el(form,'input','',{name:'website',tabIndex:-1,autocomplete:'off',hidden:true});
  const error=el(form,'div');error.setAttribute('role','alert');
  let step=0,request=crypto.randomUUID();
- const price=v=>!v?'Select a flavor':isNaN(Number(v))?v:cash(v);
+ const price=v=>!v?'Select a flavor':v.startsWith('From ')?'From '+cash(v.slice(5)):isNaN(Number(v))?v:cash(v);
  function update(){
   const raw=Object.fromEntries(new FormData(form));
   const monthly=raw.order_mode==='monthly';
@@ -201,7 +201,7 @@ export default async function mount(host){
   }
   const result=compute(k,raw),f=result.fields;
   const plus=form.querySelector('#plus');if(plus)plus.hidden=rows.length===(cafe?3:6);
-  for(const r of rows)r.cost.textContent=price(f[r.t]);
+  for(const r of rows)r.cost.textContent=rows.length>1?price(f[r.t]):'';
   if(cafe){
    const {s,l,q,u}=rows[0];
    for(const cell of order.querySelectorAll('td[data-price]')){
