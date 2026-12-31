@@ -153,7 +153,13 @@ if (!rootElement) {
 } else {
   const root = ReactDOM.createRoot(rootElement);
 
-  if (isOperationsRoute()) {
+  if (window.location.pathname.replace(/\/+$/, "") === "/submit-recipe") {
+    import("./pages/CommunityRecipePage.jsx")
+      .then(({ default: CommunityRecipePage }) => {
+        root.render(<React.StrictMode><ErrorBoundary><CommunityRecipePage /></ErrorBoundary></React.StrictMode>);
+      })
+      .catch(error => root.render(<ErrorScreen title="Recipe page could not start" error={error} />));
+  } else if (isOperationsRoute()) {
     import("./pages/AdminOperationsPage.jsx")
       .then(({ default: AdminOperationsPage }) => {
         root.render(
